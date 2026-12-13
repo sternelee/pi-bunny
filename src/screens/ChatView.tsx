@@ -2,7 +2,7 @@
 // the compact composer.
 import { createMotion, effect, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import type { JSX } from "nsh";
-import { Ambience, Island, StatusBar } from "../components/Ambience";
+import { Ambience, Island, TOP_INSET } from "../components/Ambience";
 import { Composer } from "../components/Composer";
 import { Cursor, Icon, PulseDot } from "../components/icons";
 import { Mascot } from "../components/Mascot";
@@ -141,15 +141,15 @@ function GlassButton(props: { children?: JSX.Element; onPress: () => void; size?
         width: size,
         height: size,
         borderRadius: size,
-        backgroundColor: "rgba(255,255,255,0.62)",
-        backdropFilter: "blur(16px)",
+        backgroundColor: "rgba(255,255,255,0.20)",
+        backdropFilter: "blur(20px)",
         borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.85)",
+        borderColor: "rgba(255,255,255,0.34)",
         alignItems: "center",
         justifyContent: "center",
-        boxShadow: [{ x: 0, y: 2, blur: 10, color: "#0B122014" }],
+        boxShadow: [{ x: 0, y: 3, blur: 12, color: "#0B12201F" }],
       }}
-      activeStyle={{ scale: 0.92, opacity: 0.8 }}
+      activeStyle={{ scale: 0.92, opacity: 0.75 }}
     >
       {props.children}
     </View>
@@ -173,8 +173,8 @@ export function ChatView(props: { store: LedgerStore }) {
   return (
     <View style={{ flex: 1, position: "relative", backgroundColor: "#FFFFFF" }}>
       <Ambience persona={store.persona} height={360} strength={0.72} />
-      <StatusBar />
       <Island />
+      <View style={{ height: TOP_INSET }} />
 
       <View
         style={{
@@ -187,16 +187,16 @@ export function ChatView(props: { store: LedgerStore }) {
         }}
       >
         <GlassButton onPress={store.goHome} size={34}>
-          <Icon name="back" size={17} color={ink} weight={2} />
+          <Icon name="back" size={17} color="#FFFFFF" />
         </GlassButton>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           <Mascot persona={store.persona} size={44} reaction={store.lastReply} />
         </View>
         <GlassButton onPress={store.newChat} size={34}>
-          <Icon name="plus" size={16} color={ink} weight={2} />
+          <Icon name="plus" size={16} color="#FFFFFF" />
         </GlassButton>
         <GlassButton onPress={() => store.book()} size={34}>
-          <Icon name="more" size={16} color={ink} weight={2.6} />
+          <Icon name="more" size={16} color="#FFFFFF" />
         </GlassButton>
       </View>
 

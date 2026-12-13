@@ -2,6 +2,24 @@
   "version": 2,
   "packages": [
     {
+      "name": "nsh-icon",
+      "version": "0.2.4",
+      "path": "vendor/nsh-icon",
+      "module": "nsh-icon"
+    },
+    {
+      "name": "nsh-icon-lucide",
+      "version": "0.2.4",
+      "path": "vendor/nsh-icon-lucide",
+      "module": "nsh-icon-lucide/native",
+      "exports": {
+        "nsh-icon-lucide": "tsx/index.ts"
+      },
+      "dependencies": [
+        "nsh-icon"
+      ]
+    },
+    {
       "name": "pi-bunny-native",
       "version": "0.1.0",
       "path": "ext/pi-bunny-native",

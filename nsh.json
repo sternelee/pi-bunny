@@ -6,6 +6,12 @@
   "dependencies": {
     "pi-bunny-native": {
       "path": "ext/pi-bunny-native"
+    },
+    "nsh-icon": {
+      "path": "vendor/nsh-icon"
+    },
+    "nsh-icon-lucide": {
+      "path": "vendor/nsh-icon-lucide"
     }
   }
 }

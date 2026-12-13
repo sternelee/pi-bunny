@@ -117,17 +117,17 @@ export function GoalSheet(props: { store: LedgerStore }) {
               width: 32,
               height: 32,
               borderRadius: 32,
-              backgroundColor: "rgba(255,255,255,0.7)",
-              backdropFilter: "blur(14px)",
+              backgroundColor: "rgba(255,255,255,0.20)",
+              backdropFilter: "blur(20px)",
               borderWidth: 1,
-              borderColor: "rgba(255,255,255,0.9)",
+              borderColor: "rgba(255,255,255,0.34)",
               alignItems: "center",
               justifyContent: "center",
               zIndex: 12,
             }}
             activeStyle={{ scale: 0.9, opacity: 0.75 }}
           >
-            <Icon name="close" size={14} color={ink} weight={2} />
+            <Icon name="close" size={14} color="#FFFFFF" />
           </View>
 
           {/* It lifts and shrinks, making room for the news. */}
@@ -172,7 +172,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
                       justifyContent: "center",
                     }}
                   >
-                    <Icon name="check" size={18} color="#FFFFFF" weight={2.4} />
+                    <Icon name="check" size={18} color="#FFFFFF" />
                   </View>
                 </View>
 

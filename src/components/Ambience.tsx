@@ -1,7 +1,6 @@
 // The ambience behind every screen: a persona-coloured gradient that
-// cross-fades when the persona changes, white star dust, and the status bar
-// the phone frame wears.
-import { Text, View } from "nsh";
+// cross-fades when the persona changes, and white star dust.
+import { View } from "nsh";
 import type { Accessor } from "nsh";
 import { PERSONAS, type PersonaId } from "../theme";
 import { alpha } from "./Mascot";
@@ -83,85 +82,8 @@ function Stars(props: { strength: number }) {
   );
 }
 
-function SignalBars(props: { color: string }) {
-  const heights = [4, 6.5, 9, 11.5];
-  return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 1.6 }}>
-      <Each of={heights}>
-        {(h) => <View style={{ width: 2.6, height: h(), borderRadius: 1, backgroundColor: props.color }} />}
-      </Each>
-    </View>
-  );
-}
-
-function Wifi(props: { color: string }) {
-  return (
-    <View style={{ width: 15, height: 11, alignItems: "center", justifyContent: "flex-end" }}>
-      <View
-        style={{
-          position: "absolute",
-          top: 0,
-          width: 15,
-          height: 15,
-          borderRadius: 15,
-          borderTopWidth: 2,
-          borderLeftWidth: 2,
-          borderRightWidth: 2,
-          borderColor: props.color,
-          rotate: "45deg",
-          opacity: 0.95,
-        }}
-      />
-      <View style={{ width: 3.4, height: 3.4, borderRadius: 3.4, backgroundColor: props.color }} />
-    </View>
-  );
-}
-
-function Battery(props: { color: string }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 1.5 }}>
-      <View
-        style={{
-          width: 22,
-          height: 11,
-          borderRadius: 3.4,
-          borderWidth: 1.2,
-          borderColor: `${props.color}99`,
-          padding: 1.4,
-        }}
-      >
-        <View style={{ flex: 1, borderRadius: 2, backgroundColor: props.color, width: "78%" }} />
-      </View>
-      <View style={{ width: 1.6, height: 4, borderRadius: 1, backgroundColor: `${props.color}77` }} />
-    </View>
-  );
-}
-
-export function StatusBar() {
-  const color = "#101625";
-  return (
-    <View
-      style={{
-        height: 54,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingLeft: 30,
-        paddingRight: 26,
-        paddingTop: 6,
-      }}
-    >
-      <Text style={{ fontSize: 15, fontWeight: "700", color, letterSpacing: -0.2, fontVariant: ["tabular-nums"] }}>
-        9:41
-      </Text>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <SignalBars color={color} />
-        <Wifi color={color} />
-        <Battery color={color} />
-      </View>
-    </View>
-  );
-}
+/** The room the phone's own status bar and Dynamic Island take at the top. */
+export const TOP_INSET = 46;
 
 /** The pill of the Dynamic Island, above the chat header. */
 export function Island() {

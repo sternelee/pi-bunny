@@ -94,7 +94,7 @@ export function Composer(props: { store: LedgerStore; persona: () => PersonaId; 
             <Icon name="mic" size={17} color={inkSoft} />
           </RoundButton>
           <RoundButton size={34} background={ink} label="Send" onPress={send}>
-            <Icon name="arrowUp" size={16} color="#FFFFFF" weight={2} />
+            <Icon name="arrowUp" size={16} color="#FFFFFF" />
           </RoundButton>
         </View>
       </View>
@@ -129,7 +129,7 @@ export function Composer(props: { store: LedgerStore; persona: () => PersonaId; 
               <Icon name="mic" size={18} color="#6E7686" />
             </RoundButton>
             <RoundButton size={38} background={ink} label="Send" onPress={send}>
-              <Icon name="arrowUp" size={17} color="#FFFFFF" weight={2.1} />
+              <Icon name="arrowUp" size={17} color="#FFFFFF" />
             </RoundButton>
           </View>
         </View>

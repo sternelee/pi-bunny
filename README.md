@@ -45,20 +45,33 @@ src/theme.ts                personas, their colours and copy, ink and surface to
 src/store.ts                the state and the scripted answers
 src/components/
   Mascot.tsx                the blob: gradient layers, eyes, brows, blush, glasses
-  Ambience.tsx              the cross-fading sky, the stars, the status bar, the island
+  Ambience.tsx              the cross-fading sky, the stars, the top inset, the island
   PersonaDock.tsx           the dark dock and its edge tab
   Composer.tsx              the field, the plus, the mic and the send button
   MoneyCard.tsx             the odometer balance card
   TravelCard.tsx            the Lisbon collage and itinerary card
-  icons.tsx                 every icon, drawn from rounded bars
+  icons.tsx                 Lucide icons from `nsh-icon-lucide` (plus the working dot and caret)
 src/screens/
   HomeView.tsx              the greeting screen
-  ChatView.tsx              the conversation
+  ChatView.tsx              the conversation, frosted-glass header buttons
   GoalSheet.tsx             the loading state and the success state
 ext/pi-bunny-native/        the app's Rust: `Ledger.money/whole/percent/weekly`
+vendor/nsh-icon*/           the `nsh-icon` + `nsh-icon-lucide` nmhs (see below)
 App.test.tsx                the flow, headless
 Gallery.test.tsx            the screenshots, `--target macos`
 ```
+
+## Icons
+
+Every icon is a [Lucide](https://lucide.dev) icon from
+[`nsh-icon-lucide`](https://github.com/native-shell/nsh-icon), drawn natively by `nsh-icon` in the
+text colour (`class={` + "`text-[${color}]`" + `}`), sized and stroked in points. Only the 12 icons the app imports
+are bundled.
+
+`nsh-icon@0.2.4` and `nsh-icon-lucide@0.2.4` live in `vendor/` (taken from `~/.nsh/nshms`, with
+`nsh-icon-lucide`'s dependency pointed at `../nsh-icon`) because GitHub and crates.io were
+unreachable when they were added. With the network back, `nsh add nsh-icon nsh-icon-lucide` swaps
+the paths in `nsh.json` for the registry packages.
 
 ## The Rust side
 
@@ -96,5 +109,6 @@ nsh package --target web       # a bundle
   `rgba(255,255,255,0.92)` with `backdropFilter: blur(18px)`; on macOS the material sampled what was
   *behind the panel* (the chat's composer), so `Ask Ledger anything...` ghosted through the sheet's
   footer. A bar over an opaque surface is solid: `#FFFFFF` and a hairline border, no blur.
-- **Text is drawn in `<Text>` only**, and nested `<Text>`/`<View>` inside it are spans: the
-  streaming caret is a `View` with `verticalAlign: "middle"` inside the paragraph.
+- **Icons belong in `nsh-icon-lucide`, not hand-built views.** Stacked rotated bars and bordered
+  circles get fuzzy at 16–18 pt. `nsh-icon` draws the SVG once and shares it; a dynamic
+  `class={` + "`text-[${color}]`" + `}` tints it without any DOM.

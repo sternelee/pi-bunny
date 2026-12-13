@@ -1,5 +1,21 @@
-// Small geometric icons drawn with views: every stroke is a rounded bar, so
-// they stay crisp at any size and take the colour they are given.
+// Icons come from nsh-icon-lucide (drawn by nsh-icon as native vectors in
+// the surrounding text colour). The wrapper keeps the app's own names and
+// the point-based stroke weight the call sites use.
+import { Icon as NshIcon } from "nsh-icon";
+import {
+  ArrowUp,
+  Calendar,
+  Check,
+  ChevronLeft,
+  Ellipsis,
+  MessageCircle,
+  Mic,
+  Pencil,
+  Plane,
+  Plus,
+  Sparkle,
+  X,
+} from "nsh-icon-lucide";
 import { View } from "nsh";
 
 export type IconName =
@@ -16,180 +32,34 @@ export type IconName =
   | "bubble"
   | "sparkle";
 
-function bar(color: string, thickness: number, rotate: number, w: number, h: number) {
-  return {
-    width: w,
-    height: h,
-    borderRadius: thickness,
-    backgroundColor: color,
-    rotate: `${rotate}deg`,
-  };
-}
+const GLYPHS: Record<IconName, string> = {
+  plus: Plus,
+  back: ChevronLeft,
+  arrowUp: ArrowUp,
+  mic: Mic,
+  more: Ellipsis,
+  check: Check,
+  close: X,
+  plane: Plane,
+  calendar: Calendar,
+  pencil: Pencil,
+  bubble: MessageCircle,
+  sparkle: Sparkle,
+};
 
 export function Icon(props: { name: IconName; size?: number; color?: string; weight?: number }) {
   const s = props.size ?? 18;
-  const c = props.color ?? "#101625";
-  const t = props.weight ?? s * 0.11;
-  const box = { width: s, height: s, alignItems: "center", justifyContent: "center" } as const;
-
-  const name = props.name;
-
-  if (name === "plus") {
-    return (
-      <View style={box}>
-        <View style={bar(c, t, 0, s * 0.62, t)} />
-        <View style={{ ...bar(c, t, 90, s * 0.62, t), position: "absolute" }} />
-      </View>
-    );
-  }
-  if (name === "back") {
-    return (
-      <View style={box}>
-        <View style={{ ...bar(c, t, 42, s * 0.5, t), position: "absolute", translate: [-s * 0.08, -s * 0.17] }} />
-        <View style={{ ...bar(c, t, -42, s * 0.5, t), position: "absolute", translate: [-s * 0.08, s * 0.17] }} />
-      </View>
-    );
-  }
-  if (name === "arrowUp") {
-    return (
-      <View style={box}>
-        <View style={{ ...bar(c, t, 0, t, s * 0.5), position: "absolute" }} />
-        <View style={{ ...bar(c, t, 42, s * 0.34, t), position: "absolute", translate: [-s * 0.1, -s * 0.12] }} />
-        <View style={{ ...bar(c, t, -42, s * 0.34, t), position: "absolute", translate: [s * 0.1, -s * 0.12] }} />
-      </View>
-    );
-  }
-  if (name === "mic") {
-    return (
-      <View style={box}>
-        <View
-          style={{
-            position: "absolute",
-            width: s * 0.3,
-            height: s * 0.48,
-            borderRadius: s,
-            borderWidth: t,
-            borderTopWidth: 0,
-            borderColor: c,
-            translate: [0, -s * 0.04],
-          }}
-        />
-        <View style={{ position: "absolute", top: s * 0.08, width: s * 0.06, height: s * 0.5, borderRadius: t, backgroundColor: c }} />
-        <View style={{ position: "absolute", top: s * 0.6, width: t, height: s * 0.16, backgroundColor: c }} />
-        <View style={{ position: "absolute", top: s * 0.78, width: s * 0.32, height: t, borderRadius: t, backgroundColor: c }} />
-      </View>
-    );
-  }
-  if (name === "more") {
-    return (
-      <View style={{ ...box, flexDirection: "row", gap: s * 0.13 }}>
-        <View style={{ width: t, height: t, borderRadius: t, backgroundColor: c }} />
-        <View style={{ width: t, height: t, borderRadius: t, backgroundColor: c }} />
-        <View style={{ width: t, height: t, borderRadius: t, backgroundColor: c }} />
-      </View>
-    );
-  }
-  if (name === "check") {
-    return (
-      <View style={box}>
-        <View style={{ ...bar(c, t, 45, s * 0.34, t), position: "absolute", translate: [-s * 0.12, s * 0.14] }} />
-        <View style={{ ...bar(c, t, -48, s * 0.6, t), position: "absolute", translate: [s * 0.1, -s * 0.04] }} />
-      </View>
-    );
-  }
-  if (name === "close") {
-    return (
-      <View style={box}>
-        <View style={{ ...bar(c, t, 45, s * 0.66, t), position: "absolute" }} />
-        <View style={{ ...bar(c, t, -45, s * 0.66, t), position: "absolute" }} />
-      </View>
-    );
-  }
-  if (name === "plane") {
-    return (
-      <View style={box}>
-        <View style={{ ...bar(c, s * 0.1, 58, s * 0.84, s * 0.15), position: "absolute" }} />
-        <View
-          style={{
-            ...bar(c, s * 0.08, 58, s * 0.4, s * 0.09),
-            position: "absolute",
-            translate: [-s * 0.16, -s * 0.16],
-            borderRadius: s,
-          }}
-        />
-        <View
-          style={{
-            ...bar(c, s * 0.08, 58, s * 0.3, s * 0.08),
-            position: "absolute",
-            translate: [s * 0.15, s * 0.16],
-          }}
-        />
-      </View>
-    );
-  }
-  if (name === "calendar") {
-    return (
-      <View style={{ ...box, justifyContent: "flex-start", paddingTop: s * 0.16 }}>
-        <View style={{ width: s * 0.78, height: s * 0.72, borderRadius: s * 0.17, borderWidth: t * 0.85, borderColor: c }}>
-          <View style={{ height: t * 0.85, backgroundColor: c }} />
-          <View style={{ flexDirection: "row", gap: s * 0.13, paddingTop: s * 0.13, paddingLeft: s * 0.13 }}>
-            <View style={{ width: t * 0.75, height: t * 0.75, borderRadius: s, backgroundColor: c }} />
-            <View style={{ width: t * 0.75, height: t * 0.75, borderRadius: s, backgroundColor: c }} />
-          </View>
-        </View>
-      </View>
-    );
-  }
-  if (name === "pencil") {
-    return (
-      <View style={box}>
-        <View style={{ ...bar(c, s * 0.13, 45, s * 0.6, s * 0.14), position: "absolute", translate: [s * 0.04, s * 0.04] }} />
-        <View
-          style={{
-            position: "absolute",
-            width: s * 0.15,
-            height: s * 0.15,
-            borderRadius: 2,
-            backgroundColor: c,
-            translate: [-s * 0.2, s * 0.2],
-          }}
-        />
-      </View>
-    );
-  }
-  if (name === "bubble") {
-    return (
-      <View style={box}>
-        <View style={{ width: s * 0.7, height: s * 0.5, borderRadius: s * 0.25, borderWidth: t * 0.85, borderColor: c }} />
-        <View
-          style={{
-            position: "absolute",
-            bottom: s * 0.1,
-            left: s * 0.15,
-            width: s * 0.11,
-            height: s * 0.11,
-            backgroundColor: c,
-            rotate: "45deg",
-          }}
-        />
-      </View>
-    );
-  }
+  // `weight` is in points at this size; Lucide's stroke width is in 24-unit
+  // grid coordinates, so convert before handing it over.
+  const stroke = props.weight === undefined ? 2.1 : props.weight / (s / 24);
+  const color = props.color ?? "#101625";
   return (
-    <View style={box}>
-      <View style={{ width: s * 0.28, height: s * 0.28, borderRadius: s, backgroundColor: c, rotate: "45deg" }} />
-      <View
-        style={{
-          width: s * 0.15,
-          height: s * 0.15,
-          borderRadius: s,
-          backgroundColor: c,
-          rotate: "45deg",
-          position: "absolute",
-          translate: [s * 0.26, -s * 0.26],
-        }}
-      />
-    </View>
+    <NshIcon
+      icon={GLYPHS[props.name]}
+      size={s}
+      strokeWidth={stroke}
+      class={`text-[${color}]`}
+    />
   );
 }
 

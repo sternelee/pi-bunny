@@ -1,6 +1,6 @@
 // The home screen: the mascot in its haze, the greeting, and the composer.
 import { createMotion, effect, Text, View } from "nsh";
-import { Ambience, StatusBar } from "../components/Ambience";
+import { Ambience, TOP_INSET } from "../components/Ambience";
 import { Composer } from "../components/Composer";
 import { Mascot } from "../components/Mascot";
 import { DockHandle, PersonaDock } from "../components/PersonaDock";
@@ -28,7 +28,7 @@ export function HomeView(props: { store: LedgerStore }) {
       <Ambience persona={store.persona} height={540} />
 
       <View style={{ flex: 1, zIndex: 2 }}>
-        <StatusBar />
+        <View style={{ height: TOP_INSET }} />
 
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 8 }} testID="mascot-area">
           <View style={mascot.style} testID="mascot">
