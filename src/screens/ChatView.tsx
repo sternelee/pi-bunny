@@ -215,9 +215,13 @@ export function ChatView(props: { store: LedgerStore }) {
       </Scroll>
       </View>
 
-      <View testID="chat-composer">
-        <Composer store={store} persona={store.persona} compact />
-      </View>
+      {/* Unmounted while the goal sheet is up: a native text field sits in
+          its own layer and can otherwise draw above the sheet's panel. */}
+      <If when={!store.goalOpen()}>
+        <View testID="chat-composer">
+          <Composer store={store} persona={store.persona} compact />
+        </View>
+      </If>
 
       <If when={store.toast()}>
         {(text) => (

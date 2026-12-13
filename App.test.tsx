@@ -37,6 +37,8 @@ test("answers a balance question, then plans Lisbon and makes the goal", async (
   await app.waitFor("text:Creating your goal...", { timeout: 4000 });
   await app.waitFor("text:Lisbon goal created", { timeout: 6000 });
   await app.waitFor("text:View goal", { timeout: 2000 });
+  // The chat's native input is gone while the sheet covers it.
+  expect(app.count("text:Ask Ledger anything...")).toBe(0);
 
   // The sheet's numbers come from the Rust module: $130 a week, 29% of the goal.
   await app.waitFor("text:/\\$130 into your Lisbon fund/", { timeout: 2000 });
@@ -45,6 +47,7 @@ test("answers a balance question, then plans Lisbon and makes the goal", async (
 
   await app.press("role:button[Back to chat]");
   await app.waitUntil(() => !app.shows("text:Lisbon goal created"), { timeout: 3000 });
+  await app.waitUntil(() => app.count("text:Ask Ledger anything...") === 1, { timeout: 3000 });
 });
 
 test("an off-script question still gets an answer", async () => {
