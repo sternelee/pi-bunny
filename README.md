@@ -92,5 +92,9 @@ nsh package --target web       # a bundle
   thread.
 - **The test runner ignores transforms.** `app.texts()` and `app.layout()` see the untransformed
   tree, so motion is checked with `Gallery.test.tsx` on a real host, not headless.
+- **A frosted bar over your own opaque panel still blurs the window.** The goal sheet's footer was
+  `rgba(255,255,255,0.92)` with `backdropFilter: blur(18px)`; on macOS the material sampled what was
+  *behind the panel* (the chat's composer), so `Ask Ledger anything...` ghosted through the sheet's
+  footer. A bar over an opaque surface is solid: `#FFFFFF` and a hairline border, no blur.
 - **Text is drawn in `<Text>` only**, and nested `<Text>`/`<View>` inside it are spans: the
   streaming caret is a `View` with `verticalAlign: "middle"` inside the paragraph.
