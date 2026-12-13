@@ -1,0 +1,11 @@
+{
+  "name": "pi-bunny",
+  "id": "com.example.pibunny",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "pi-bunny-native": {
+      "path": "ext/pi-bunny-native"
+    }
+  }
+}
