@@ -89,6 +89,19 @@ nsh check                      # type checks App.tsx against its Rust's declarat
 nsh test                       # the flow, headless (App.test.tsx)
 nsh test Gallery.test.tsx --target macos    # writes shots/*.png
 nsh package --target web       # a bundle
+nsh package --target android --name Ledger  # a signed debug .apk in .nsh/out/Ledger.apk
+```
+
+On a real phone (Android or iOS), `Ledger` drops the desktop phone frame and the mock Dynamic
+Island: the app fills the screen, `topInset()` and `calc(env(safe-area-inset-bottom) + …)` keep
+the header, composer and sheet clear of the cutout and gesture bar, and Android's back button
+closes the goal sheet first, then returns home.
+
+If crates.io is unreachable, `.cargo/config.toml` points Cargo at the `rsproxy.cn` sparse mirror.
+For an Android device connected over USB (`adb devices`):
+
+```sh
+nsh package --target android --name Ledger --run   # builds, installs and launches
 ```
 
 ## Notes on nsh, from building this

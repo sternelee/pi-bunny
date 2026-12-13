@@ -273,7 +273,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
               bottom: 0,
               paddingHorizontal: 16,
               paddingTop: 12,
-              paddingBottom: 24,
+              paddingBottom: "calc(env(safe-area-inset-bottom) + 24px)",
               flexDirection: "row",
               gap: 10,
               backgroundColor: "#FFFFFF",

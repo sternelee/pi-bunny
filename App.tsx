@@ -1,6 +1,7 @@
-// Ledger — the app's entry: the engine's window, and the phone that holds
-// the whole experience, centred on the desk.
-import { mount, View, windowSize } from "nsh";
+// Ledger — the app's entry: the engine's window on desktop (framed as a
+// phone), and the full screen on a mobile device.
+import { mount, platform, View, windowSize } from "nsh";
+import { BackHandler } from "nsh/mobile";
 import { Window } from "nsh/desktop";
 import { ChatView } from "./src/screens/ChatView";
 import { GoalSheet } from "./src/screens/GoalSheet";
@@ -8,11 +9,50 @@ import { HomeView } from "./src/screens/HomeView";
 import { createLedger } from "./src/store";
 import { PHONE_H, PHONE_W } from "./src/theme";
 
-function Ledger() {
+function LedgerApp() {
   const store = createLedger();
-  // The phone keeps its 390 × 844 points and shrinks to fit smaller windows.
-  const scale = () => Math.min(1, (windowSize().width - 80) / 440, (windowSize().height - 64) / 890);
 
+  // On Android, back dismisses the goal sheet first, then returns home.
+  BackHandler.on("press", () => {
+    if (store.goalOpen()) {
+      store.closeGoal();
+      return true;
+    }
+    if (store.screen() === "chat") {
+      store.goHome();
+      return true;
+    }
+    return false;
+  });
+
+  return (
+    <>
+      <If when={store.screen() === "home"} else={<ChatView store={store} />}>
+        <HomeView store={store} />
+      </If>
+      <GoalSheet store={store} />
+    </>
+  );
+}
+
+function Ledger() {
+  if (!platform.desktop) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#FFFFFF",
+          paddingLeft: "env(safe-area-inset-left)",
+          paddingRight: "env(safe-area-inset-right)",
+        }}
+      >
+        <LedgerApp />
+      </View>
+    );
+  }
+
+  // On the desk, the phone keeps its 390 × 844 points and shrinks to fit.
+  const scale = () => Math.min(1, (windowSize().width - 80) / 440, (windowSize().height - 64) / 890);
   return (
     <View
       style={{
@@ -49,10 +89,7 @@ function Ledger() {
               position: "relative",
             }}
           >
-            <If when={store.screen() === "home"} else={<ChatView store={store} />}>
-              <HomeView store={store} />
-            </If>
-            <GoalSheet store={store} />
+            <LedgerApp />
           </View>
         </View>
       </View>

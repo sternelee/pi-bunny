@@ -1,9 +1,14 @@
 // The ambience behind every screen: a persona-coloured gradient that
 // cross-fades when the persona changes, and white star dust.
-import { View } from "nsh";
+import { platform, safeArea, View } from "nsh";
 import type { Accessor } from "nsh";
 import { PERSONAS, type PersonaId } from "../theme";
 import { alpha } from "./Mascot";
+
+/** The mock's Dynamic Island area on desktop; the OS's cutout on a phone. */
+export function topInset(): number {
+  return platform.desktop ? 46 : Math.max(12, safeArea().top);
+}
 
 export function Ambience(props: { persona: Accessor<PersonaId>; height?: number; strength?: number }) {
   const height = props.height ?? 560;
@@ -82,10 +87,7 @@ function Stars(props: { strength: number }) {
   );
 }
 
-/** The room the phone's own status bar and Dynamic Island take at the top. */
-export const TOP_INSET = 46;
-
-/** The pill of the Dynamic Island, above the chat header. */
+/** The pill of the Dynamic Island, drawn only in the desktop mock. */
 export function Island() {
   return (
     <View

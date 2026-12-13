@@ -67,7 +67,7 @@ export function Composer(props: { store: LedgerStore; persona: () => PersonaId; 
 
   if (props.compact) {
     return (
-      <View style={{ paddingHorizontal: 14, paddingBottom: 22, paddingTop: 6 }}>
+      <View style={{ paddingHorizontal: 14, paddingBottom: "calc(env(safe-area-inset-bottom) + 22px)", paddingTop: 6 }}>
         <View
           style={{
             flexDirection: "row",
@@ -102,7 +102,7 @@ export function Composer(props: { store: LedgerStore; persona: () => PersonaId; 
   }
 
   return (
-    <View style={{ paddingHorizontal: 16, paddingBottom: 26, paddingTop: 10 }}>
+    <View style={{ paddingHorizontal: 16, paddingBottom: "calc(env(safe-area-inset-bottom) + 26px)", paddingTop: 10 }}>
       <View
         style={{
           borderRadius: 30,

@@ -1,8 +1,9 @@
 // The conversation: a glass header with the mascot, the message stream, and
 // the compact composer.
+import { platform } from "nsh";
 import { createMotion, effect, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import type { JSX } from "nsh";
-import { Ambience, Island, TOP_INSET } from "../components/Ambience";
+import { Ambience, Island, topInset } from "../components/Ambience";
 import { Composer } from "../components/Composer";
 import { Cursor, Icon, PulseDot } from "../components/icons";
 import { Mascot } from "../components/Mascot";
@@ -173,8 +174,10 @@ export function ChatView(props: { store: LedgerStore }) {
   return (
     <View style={{ flex: 1, position: "relative", backgroundColor: "#FFFFFF" }}>
       <Ambience persona={store.persona} height={360} strength={0.72} />
-      <Island />
-      <View style={{ height: TOP_INSET }} />
+      <If when={platform.desktop}>
+        <Island />
+      </If>
+      <View style={{ height: topInset() }} />
 
       <View
         style={{

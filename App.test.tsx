@@ -58,6 +58,22 @@ test("an off-script question still gets an answer", async () => {
   await app.waitFor("text:Can I afford Lisbon?", { timeout: 6000 });
 });
 
+test("runs full-screen on Android without the desktop frame", async () => {
+  const app = await open("./App.tsx", { platform: "android", width: 393, height: 852 });
+  expect(app.texts()).toContain("Hi, Elo");
+  // No Dynamic Island, and the composer reaches the bottom of the screen.
+  const composer = app.layout("id:composer");
+  expect(composer?.x).toBe(0);
+  expect(composer?.width).toBe(393);
+  expect((composer?.y ?? 0) + (composer?.height ?? 0)).toBe(852);
+
+  await app.type("text:Ask Ledger anything...", "Hi, am I broke?");
+  await app.press("role:button[Send]");
+  await app.waitFor("text:Not broke at all.", { timeout: 8000 });
+  const send = app.layout("role:button[Send]");
+  expect((send?.y ?? 0) + (send?.height ?? 0)).toBeLessThan(852);
+});
+
 test("the field takes what is typed into it", async () => {
   const app = await open("./App.tsx");
   await app.type("text:Ask Ledger anything...", "Hi");
