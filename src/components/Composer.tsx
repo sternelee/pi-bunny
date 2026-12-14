@@ -4,6 +4,7 @@
 import { Text, View } from "nsh";
 import type { JSX } from "nsh";
 import { Input } from "nsh/base";
+import type { InputRef } from "nsh";
 import { Icon } from "./icons";
 import { ink, inkFaint, inkSoft, surface, type PersonaId } from "../theme";
 import type { LedgerStore } from "../store";
@@ -42,6 +43,8 @@ export function Composer(props: { store: LedgerStore; persona: () => PersonaId; 
   const store = props.store;
   const compact = () => props.compact === true;
   const send = () => store.send();
+  let input: InputRef | undefined;
+  store.setComposerBlur(() => input?.blur());
 
   return (
     <View
@@ -89,6 +92,7 @@ export function Composer(props: { store: LedgerStore; persona: () => PersonaId; 
 
         {/* Always the second child: never unmounted as the layout changes. */}
         <Input
+          ref={(node) => (input = node)}
           placeholder="Ask Ledger anything..."
           value={store.draft()}
           onChange={(e) => store.draft.set(e.value)}

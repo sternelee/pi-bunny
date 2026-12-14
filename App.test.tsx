@@ -90,6 +90,12 @@ test("focusing the composer shrinks the mascot and hides the greeting", async ()
   expect(compactBox.width).toBe(full.width);
   expect(app.texts()).not.toContain("You've spent 12% less than last week. Want to keep that streak going?");
 
+  // Tapping the mascot/greeting area dismisses the keyboard and restores
+  // the full home layout.
+  await app.press("id:mascot-area");
+  expect(app.layout("id:greeting")).toBeTruthy();
+  expect(app.layout("id:composer")?.height).toBeGreaterThan(120);
+
   await app.press("role:button[Send]");
   await app.waitFor("text:Here's what I can see.", { timeout: 6000 });
 });

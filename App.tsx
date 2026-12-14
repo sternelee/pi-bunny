@@ -12,8 +12,13 @@ import { PHONE_H, PHONE_W } from "./src/theme";
 function LedgerApp() {
   const store = createLedger();
 
-  // On Android, back dismisses the goal sheet first, then returns home.
+  // On Android, back dismisses the keyboard first, then the goal sheet,
+  // then returns home.
   BackHandler.on("press", () => {
+    if (store.composerFocused()) {
+      store.blurComposer();
+      return true;
+    }
     if (store.goalOpen()) {
       store.closeGoal();
       return true;

@@ -12,7 +12,8 @@ import { ink, inkSoft, personaOf } from "../theme";
 export function HomeView(props: { store: LedgerStore }) {
   const store = props.store;
   const speaker = () => personaOf(store.persona());
-  const compact = () => store.composerFocused() || keyboardFrame().height > 0;
+  const compact = () => store.composerFocused();
+  let sawSoftKeyboard = false;
 
   const mascot = createMotion({ enter: "popIn" });
   const title = createMotion({ enter: "fadeInUp", delay: 80 });
@@ -25,6 +26,19 @@ export function HomeView(props: { store: LedgerStore }) {
     store.persona();
     void subtitle.play("fadeInUp");
     void mascot.play({ duration: 620, keyframes: { scaleX: [1, 1.06, 0.98, 1], scaleY: [1, 0.94, 1.03, 1] } });
+  });
+
+  // When a soft keyboard that was up finishes hiding (back button, swipe),
+  // clear the lingering field focus so the full layout returns. A focus
+  // with no soft keyboard (hardware keyboard) never sets sawSoftKeyboard.
+  effect(() => {
+    const height = keyboardFrame().height;
+    if (height > 0) {
+      sawSoftKeyboard = true;
+    } else if (sawSoftKeyboard) {
+      sawSoftKeyboard = false;
+      store.blurComposer();
+    }
   });
 
   // Timed with the keyboard itself when its height drives the change.
@@ -40,7 +54,11 @@ export function HomeView(props: { store: LedgerStore }) {
       <View style={{ flex: 1, zIndex: 2 }}>
         <View style={{ height: topInset() }} />
 
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 8 }} testID="mascot-area">
+        <View
+          style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 8 }}
+          testID="mascot-area"
+          onPress={() => store.blurComposer()}
+        >
           <View
             style={{
               ...mascot.style,
@@ -59,6 +77,7 @@ export function HomeView(props: { store: LedgerStore }) {
 
         <View
           testID="greeting"
+          onPress={() => store.blurComposer()}
           style={{
             paddingHorizontal: 26,
             paddingTop: 8,

@@ -105,6 +105,9 @@ export interface LedgerStore {
   goalMade: Signal<boolean>;
   toast: Signal<string | null>;
   composerFocused: Signal<boolean>;
+  /** Unfocuses the mounted composer and hides the software keyboard. */
+  blurComposer: () => void;
+  setComposerBlur: (blur: () => void) => void;
   lastReply: Signal<number>;
   switchPersona: (id: PersonaId) => void;
   toggleDock: () => void;
@@ -130,6 +133,7 @@ export function createLedger(): LedgerStore {
   const goalMade = signal(false);
   const toast = signal<string | null>(null);
   const composerFocused = signal(false);
+  let composerBlur = () => {};
   const lastReply = signal(0);
 
   let nextId = 0;
@@ -201,6 +205,13 @@ export function createLedger(): LedgerStore {
     goalMade,
     toast,
     composerFocused,
+    blurComposer: () => {
+      composerBlur();
+      composerFocused.set(false);
+    },
+    setComposerBlur: (blur) => {
+      composerBlur = blur;
+    },
     lastReply,
     switchPersona: (id) => {
       if (persona() === id) return;

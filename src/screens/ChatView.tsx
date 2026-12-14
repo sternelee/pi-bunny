@@ -188,6 +188,7 @@ export function ChatView(props: { store: LedgerStore }) {
           gap: 8,
           zIndex: 20,
         }}
+        onTouchStart={() => store.blurComposer()}
       >
         <GlassButton onPress={store.goHome} size={34}>
           <Icon name="back" size={17} color="#FFFFFF" />
@@ -208,6 +209,8 @@ export function ChatView(props: { store: LedgerStore }) {
         ref={(node) => (scroller = node)}
         style={{ flex: 1 }}
         contentStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 18, gap: 14, flexGrow: 1 }}
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
       >
         <Each of={store.msgs()} key={(m) => m.id}>
           {(msg) => <Bubble msg={msg()} store={store} />}
