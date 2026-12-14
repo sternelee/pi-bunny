@@ -36,6 +36,7 @@ test("captures every screen", async () => {
   await app.wait(700);
 
   await app.type("text:Ask Ledger anything...", "Hi, am I broke?");
+  await shot(app, "shots/04b-focused.png");
   await app.press("role:button[Send]");
   await app.wait(900);
   await shot(app, "shots/05-thinking.png");

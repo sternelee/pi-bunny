@@ -104,6 +104,7 @@ export interface LedgerStore {
   goalStage: Signal<"loading" | "success">;
   goalMade: Signal<boolean>;
   toast: Signal<string | null>;
+  composerFocused: Signal<boolean>;
   lastReply: Signal<number>;
   switchPersona: (id: PersonaId) => void;
   toggleDock: () => void;
@@ -128,6 +129,7 @@ export function createLedger(): LedgerStore {
   const goalStage = signal<"loading" | "success">("loading");
   const goalMade = signal(false);
   const toast = signal<string | null>(null);
+  const composerFocused = signal(false);
   const lastReply = signal(0);
 
   let nextId = 0;
@@ -181,6 +183,7 @@ export function createLedger(): LedgerStore {
     draft.set("");
     dockOpen.set(false);
     screen.set("chat");
+    composerFocused.set(false);
     push({ role: "user", text: question });
     void run(replyFor(question));
   };
@@ -197,6 +200,7 @@ export function createLedger(): LedgerStore {
     goalStage,
     goalMade,
     toast,
+    composerFocused,
     lastReply,
     switchPersona: (id) => {
       if (persona() === id) return;
@@ -222,6 +226,7 @@ export function createLedger(): LedgerStore {
     goHome: () => {
       screen.set("home");
       dockOpen.set(true);
+      composerFocused.set(false);
     },
     newChat: () => {
       msgs.set([]);
@@ -229,6 +234,7 @@ export function createLedger(): LedgerStore {
       busy.set(false);
       draft.set("");
       goalMade.set(false);
+      composerFocused.set(false);
       screen.set("home");
       dockOpen.set(true);
     },

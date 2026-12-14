@@ -74,6 +74,26 @@ test("runs full-screen on Android without the desktop frame", async () => {
   expect((send?.y ?? 0) + (send?.height ?? 0)).toBeLessThan(852);
 });
 
+test("focusing the composer shrinks the mascot and hides the greeting", async () => {
+  const app = await open("./App.tsx");
+  const full = app.layout("id:mascot")!;
+  expect(app.layout("id:greeting")).toBeTruthy();
+
+  await app.type("text:Ask Ledger anything...", "Hi");
+  expect(app.layout("id:greeting")).toBeFalsy();
+  // The compact single-row composer takes the home card's place.
+  const composer = app.layout("id:composer");
+  expect(composer?.height).toBeLessThan(100);
+  // The mascot's own box is fixed (it scales on a native transform), so the
+  // space around it never jumps while the keyboard animates.
+  const compactBox = app.layout("id:mascot")!;
+  expect(compactBox.width).toBe(full.width);
+  expect(app.texts()).not.toContain("You've spent 12% less than last week. Want to keep that streak going?");
+
+  await app.press("role:button[Send]");
+  await app.waitFor("text:Here's what I can see.", { timeout: 6000 });
+});
+
 test("the field takes what is typed into it", async () => {
   const app = await open("./App.tsx");
   await app.type("text:Ask Ledger anything...", "Hi");

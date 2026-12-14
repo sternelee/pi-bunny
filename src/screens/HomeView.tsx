@@ -1,5 +1,7 @@
 // The home screen: the mascot in its haze, the greeting, and the composer.
-import { createMotion, effect, Text, View } from "nsh";
+// When the composer takes focus and the keyboard rises, the greeting steps
+// aside and the mascot shrinks and lifts so the field stays in reach.
+import { createAnimatedValue, createMotion, Easing, effect, keyboardFrame, Text, View } from "nsh";
 import { Ambience, topInset } from "../components/Ambience";
 import { Composer } from "../components/Composer";
 import { Mascot } from "../components/Mascot";
@@ -10,17 +12,25 @@ import { ink, inkSoft, personaOf } from "../theme";
 export function HomeView(props: { store: LedgerStore }) {
   const store = props.store;
   const speaker = () => personaOf(store.persona());
+  const compact = () => store.composerFocused() || keyboardFrame().height > 0;
 
   const mascot = createMotion({ enter: "popIn" });
   const title = createMotion({ enter: "fadeInUp", delay: 80 });
   const subtitle = createMotion({ enter: "fadeInUp", delay: 160 });
   const composer = createMotion({ enter: "fadeInUp", delay: 240 });
+  const lift = createAnimatedValue(0);
 
   // A new persona drops its line in again.
   effect(() => {
     store.persona();
     void subtitle.play("fadeInUp");
     void mascot.play({ duration: 620, keyframes: { scaleX: [1, 1.06, 0.98, 1], scaleY: [1, 0.94, 1.03, 1] } });
+  });
+
+  // Timed with the keyboard itself when its height drives the change.
+  effect(() => {
+    const duration = keyboardFrame().duration || 300;
+    void lift.timing(compact() ? 1 : 0, { duration, easing: Easing.inOut(Easing.cubic) });
   });
 
   return (
@@ -31,12 +41,32 @@ export function HomeView(props: { store: LedgerStore }) {
         <View style={{ height: topInset() }} />
 
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 8 }} testID="mascot-area">
-          <View style={mascot.style} testID="mascot">
+          <View
+            style={{
+              ...mascot.style,
+              transform: [
+                ...mascot.transform,
+                { translateY: lift.mul(-36) },
+                { scaleX: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0.56] }) },
+                { scaleY: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0.56] }) },
+              ],
+            }}
+            testID="mascot"
+          >
             <Mascot persona={store.persona} size={188} idle />
           </View>
         </View>
 
-        <View style={{ paddingHorizontal: 26, paddingTop: 8 }} testID="greeting">
+        <View
+          testID="greeting"
+          style={{
+            paddingHorizontal: 26,
+            paddingTop: 8,
+            opacity: lift.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0, 0] }),
+            translate: [0, lift.mul(-10)],
+            visibility: compact() ? "hidden" : "visible",
+          }}
+        >
           <View style={title.style}>
             <Text style={{ fontSize: 36, fontWeight: "700", color: ink, letterSpacing: -1.3, lineHeight: 42 }}>
               Hi, Elo
@@ -51,7 +81,7 @@ export function HomeView(props: { store: LedgerStore }) {
 
         <View style={{ height: 18 }} />
         <View style={composer.style} testID="composer">
-          <Composer store={store} persona={store.persona} />
+          <Composer store={store} persona={store.persona} compact={compact()} />
         </View>
       </View>
 

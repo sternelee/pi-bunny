@@ -9,7 +9,10 @@ loud, and the little ceremony of creating a savings goal.
 ## What it does
 
 **Home.** A persona-coloured sky fades into white, star dust blinks over it, and the mascot floats
-in its own haze. `Hi, Elo` and the current persona's line wait below, over a white composer.
+in its own haze. `Hi, Elo` and the current persona's line wait below, over a white composer. When
+the field takes focus and the keyboard rises, the greeting fades away and the mascot shrinks and
+lifts on the keyboard's own timing, while the composer settles into a compact single-row pill
+above the keys (one `<Input>` stays mounted throughout, so focus never drops).
 
 **Four personas.** A dark dock slides out of the right edge (and back in, from the tab at the
 edge). `Saver`, `Coach`, `Chill` and `Planner` each bring their own sky, their own mood for the
@@ -112,7 +115,12 @@ nsh package --target android --name Ledger --run   # builds, installs and launch
   sized.
 - **A prop read in a component's body is read once.** `Mascot` takes its size once, so the sheet
   keeps that size constant and scales its wrapper instead: the wrapper's `style` is re-evaluated
-  when the signal it reads changes.
+  when the signal it reads changes. The same goes for branches: `Composer` keeps one `<Input>` in
+  its tree and reads `props.compact` only inside `style` and `<If>`, never `if (props.compact)` in
+  the body — that would both freeze and, on a toggle, unmount the focused field.
+- **`keyboardFrame()` and `env(keyboard-inset-height)` drive the keyboard.** Reading
+  `keyboardFrame().height` or the env inset in a style makes nsh animate the change natively with
+  the keyboard's own duration; the mascot's lift/scale rides a matching `createAnimatedValue`.
 - **Transitions animate styles, not layout.** The odometer wheels and the goal's fill ride on
   `createAnimatedValue(...).timing(...)` bound to `transform`, so the numbers move on the UI
   thread.
