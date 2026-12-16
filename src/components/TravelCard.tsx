@@ -38,10 +38,13 @@ function Photo(props: { src: string; width: number; height: number; radius: numb
   );
 }
 
-export function TravelCard(props: { store: LedgerStore }) {
+export function TravelCard(props: { store: LedgerStore; destination?: string; dates?: string; note?: string }) {
   const store = props.store;
   const card = createMotion({ enter: "fadeInUp" });
   const made = () => store.goalMade();
+  const place = props.destination ?? "Lisbon";
+  const dates = props.dates ?? "Mar 8–13";
+  const note = props.note ?? "5 nights + flights · from $1,640";
 
   return (
     <View style={{ ...card.style, width: "100%", gap: 10 }}>
@@ -68,7 +71,7 @@ export function TravelCard(props: { store: LedgerStore }) {
             }}
           >
             <Text style={{ fontSize: 9.5, color: "#FFFFFF" }}>📍</Text>
-            <Text style={{ fontSize: 9, fontWeight: "600", color: "#FFFFFF", letterSpacing: 0.1 }}>Lisbon · 3 photos</Text>
+            <Text style={{ fontSize: 9, fontWeight: "600", color: "#FFFFFF", letterSpacing: 0.1 }}>{`${place} · 3 photos`}</Text>
           </View>
         </View>
         <Photo src={PHOTOS[2]} width={94} height={92} radius={14} />
@@ -101,8 +104,8 @@ export function TravelCard(props: { store: LedgerStore }) {
             <Icon name="plane" size={20} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontSize: 15.5, fontWeight: "700", color: ink, letterSpacing: -0.3 }}>Lisbon · Mar 8–13</Text>
-            <Text style={{ fontSize: 12.5, color: inkSoft }}>5 nights + flights · from $1,640</Text>
+            <Text style={{ fontSize: 15.5, fontWeight: "700", color: ink, letterSpacing: -0.3 }}>{`${place} · ${dates}`}</Text>
+            <Text style={{ fontSize: 12.5, color: inkSoft }}>{note}</Text>
           </View>
         </View>
 
@@ -110,7 +113,7 @@ export function TravelCard(props: { store: LedgerStore }) {
           <View
             onPress={() => store.createGoal()}
             role="button"
-            accessibilityLabel={made() ? "Goal created" : "Create Lisbon goal"}
+            accessibilityLabel={made() ? "Goal created" : `Create ${place} goal`}
             accessibilityState={{ disabled: made() }}
             style={{
               flex: 1,
@@ -137,7 +140,7 @@ export function TravelCard(props: { store: LedgerStore }) {
                 letterSpacing: -0.1,
               }}
             >
-              {made() ? "Goal created" : "Create Lisbon goal"}
+              {made() ? "Goal created" : `Create ${place} goal`}
             </Text>
           </View>
           <View

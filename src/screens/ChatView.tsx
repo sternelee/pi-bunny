@@ -9,7 +9,8 @@ import { Cursor, Icon, PulseDot } from "../components/icons";
 import { Mascot } from "../components/Mascot";
 import { MoneyCard } from "../components/MoneyCard";
 import { TravelCard } from "../components/TravelCard";
-import type { LedgerStore, Msg } from "../store";
+import { A2uiSurface } from "../a2ui";
+import { A2UI_SESSION, type LedgerStore, type Msg } from "../store";
 import { bubble, ink, inkSoft } from "../theme";
 
 function fadeUp(delay = 0) {
@@ -119,7 +120,58 @@ function Bubble(props: { msg: Msg; store: LedgerStore }) {
   if (msg.kind === "money") return <MoneyCard amount={msg.amount} />;
   if (msg.kind === "text") return <AiText headline={msg.headline} body={msg.body} />;
   if (msg.kind === "suggest") return <Suggestion items={msg.items} store={props.store} />;
+  if (msg.kind === "stream") {
+    // Only the id is read once: the text is read from the store inside
+    // StreamText, so appended deltas reach the screen (a prop read in a
+    // component's body is read once and would stay on the first chunk).
+    return <StreamText id={msg.id} store={props.store} />;
+  }
+  if (msg.kind === "a2ui") {
+    // An A2UI surface: the agent's declarative UI drawn with the app's own
+    // components (no WebView). While a turn is running it is dimmed and inert.
+    return (
+      <View
+        style={{
+          width: "100%",
+          opacity: props.store.busy() ? 0.6 : 1,
+          pointerEvents: props.store.busy() ? "none" : "auto",
+        }}
+      >
+        <A2uiSurface
+          sessionId={A2UI_SESSION}
+          surfaceId={msg.surfaceId}
+          store={props.store}
+          onAction={(action) => props.store.a2uiAct(action)}
+        />
+      </View>
+    );
+  }
   return <TravelCard store={props.store} />;
+}
+
+function StreamText(props: { id: number; store: LedgerStore }) {
+  const m = fadeUp(0);
+  const text = () => {
+    for (const item of props.store.msgs()) {
+      if (item.id === props.id && item.role === "ai" && item.kind === "stream") return item.text;
+    }
+    return "";
+  };
+  const live = () => {
+    const list = props.store.msgs();
+    const last = list[list.length - 1];
+    return props.store.busy() && last !== undefined && last.id === props.id;
+  };
+  return (
+    <View style={{ ...m.style, maxWidth: 324 }}>
+      <Text style={{ fontSize: 15.5, fontWeight: "500", color: ink, lineHeight: 23, letterSpacing: -0.2 }}>
+        {text()}
+        <If when={live()}>
+          <Cursor height={16} color="#4BA3FF" />
+        </If>
+      </Text>
+    </View>
+  );
 }
 
 function ThinkingRow(props: { text: string }) {
@@ -161,9 +213,11 @@ export function ChatView(props: { store: LedgerStore }) {
   const store = props.store;
   let scroller: ScrollRef | undefined;
 
-  // Every new line brings the stream to its end.
+  // Every new line — and every streamed text chunk or surface update, which
+  // replaces the message list without changing its length — brings the stream
+  // to its end.
   effect(() => {
-    store.msgs().length;
+    store.msgs();
     store.thinking();
     const id = setTimeout(() => scroller?.scrollToEnd({ animated: true }), 70);
     return () => clearTimeout(id);
@@ -194,7 +248,7 @@ export function ChatView(props: { store: LedgerStore }) {
           <Icon name="back" size={17} color="#FFFFFF" />
         </GlassButton>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <Mascot persona={store.persona} size={44} reaction={store.lastReply} />
+          <Mascot persona={store.persona} size={44} reaction={store.lastReply} mood={store.mascotMood} />
         </View>
         <GlassButton onPress={store.newChat} size={34}>
           <Icon name="plus" size={16} color="#FFFFFF" />

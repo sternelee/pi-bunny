@@ -9,6 +9,48 @@ import { DockHandle, PersonaDock } from "../components/PersonaDock";
 import type { LedgerStore } from "../store";
 import { ink, inkSoft, personaOf } from "../theme";
 
+/** The engine switch: on = rpi agent (the configured model), off = demo script. */
+function AgentPill(props: { store: LedgerStore }) {
+  const store = props.store;
+  return (
+    <View
+      onPress={() => store.toggleAgent()}
+      role="button"
+      accessibilityLabel="Agent mode"
+      testID="agent-mode"
+      style={{
+        position: "absolute",
+        top: topInset() + 12,
+        right: 16,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 999,
+        backgroundColor: "rgba(255,255,255,0.74)",
+        borderWidth: 1,
+        borderColor: "rgba(255,255,255,0.92)",
+        boxShadow: [{ x: 0, y: 6, blur: 16, color: "#0B122018" }],
+        zIndex: 15,
+      }}
+      activeStyle={{ scale: 0.96, opacity: 0.85 }}
+    >
+      <View
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: 7,
+          backgroundColor: store.agentOn() ? "#3BB273" : "#A2AAB8",
+        }}
+      />
+      <Text style={{ fontSize: 11.5, fontWeight: "600", color: ink, letterSpacing: -0.1 }}>
+        {store.agentOn() ? store.modelLabel() || "Agent" : "Demo script"}
+      </Text>
+    </View>
+  );
+}
+
 export function HomeView(props: { store: LedgerStore }) {
   const store = props.store;
   const speaker = () => personaOf(store.persona());
@@ -50,6 +92,7 @@ export function HomeView(props: { store: LedgerStore }) {
   return (
     <View style={{ flex: 1, position: "relative", backgroundColor: "#FFFFFF" }}>
       <Ambience persona={store.persona} height={540} />
+      <AgentPill store={store} />
 
       <View style={{ flex: 1, zIndex: 2 }}>
         <View style={{ height: topInset() }} />
@@ -71,7 +114,7 @@ export function HomeView(props: { store: LedgerStore }) {
             }}
             testID="mascot"
           >
-            <Mascot persona={store.persona} size={188} idle />
+            <Mascot persona={store.persona} size={188} idle mood={store.mascotMood} />
           </View>
         </View>
 

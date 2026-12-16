@@ -19,6 +19,8 @@ export function Mascot(props: {
   reaction?: Accessor<number>;
   /** Hovering in place, breathing. */
   idle?: boolean;
+  /** Host-shell mood from the state stream: thinking / focused / happy_bounce / idle. */
+  mood?: Accessor<string>;
 }) {
   const p = () => personaOf(props.persona());
   const S = props.size;
@@ -52,13 +54,23 @@ export function Mascot(props: {
     });
   }
 
+  // The `mascot_mood` state event narrows the eyes while thinking or focused;
+  // a blink still wins for a moment.
+  const eyeOpen = () => {
+    if (blink()) return 0.12;
+    const m = props.mood ? props.mood() : "";
+    if (m === "thinking") return 0.52;
+    if (m === "focused") return 0.72;
+    return 1;
+  };
+
   const eyeStyle = () =>
     ({
       width: S * 0.072,
       height: S * 0.112,
       borderRadius: S,
       backgroundColor: "#16202F",
-      scale: [1, blink() ? 0.12 : 1] as [number, number],
+      scale: [1, eyeOpen()] as [number, number],
       transitionProperty: "transform",
       transitionDuration: 90,
       transitionTimingFunction: "ease-out",

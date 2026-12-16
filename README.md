@@ -35,6 +35,42 @@ while `Creating your goal...` shows for a moment. It then lifts and shrinks, a c
 under it, and the progress card fills itself while the percentage counts from 10% to 29% and the
 amounts roll from `$176 saved` to `$520 saved`.
 
+## Agent mode
+
+The chat can also run on a real agent: `pi-bunny-native` links in the same
+`rpi-ai` / `rpi-agent` / `rpi-harness` crates `rpi-bot` uses. For local testing
+the gateway is fixed in `ext/pi-bunny-native/src/models.rs`:
+`http://127.0.0.1:3425/v1`, API key `magpie`, model `group/auto` (provider
+`magpie`, `magpie/group/auto`) — no config file is read. `nsh test Live.test.tsx`
+runs one real turn through it.
+
+Interactive UI is **A2UI 1.0**, not HTML: the model calls the `a2ui` tool with
+declarative surface messages (`createSurface` / `updateComponents` /
+`updateDataModel` / `deleteSurface`) and the app draws them with its own nsh
+components on every platform (macOS, iOS, Android, web, terminal). One renderer,
+the app's palette and type, native keyboard and accessibility, and no WebView,
+HTML or code from the model. Data binds with `{"@path": …}`, functions with
+`{"@call": …}`, and a button's `action.event` comes back to the agent.
+
+The catalog is a **domain palette**, not just atomic widgets: `OdometerMetric`
+(the rolling balance card), `PhotoCollage`, `ActionTripCard` (optimistic Create
+goal / Book buttons), `QuickReplyChips` and `GoalProgressCard` all render with
+Ledger's own animations. The shell itself (ambience, mascot, persona dock,
+composer, goal sheet) is host code driven by lightweight **state events**
+(`thinking_step`, `mascot_mood`, `open_sheet`) rather than generated UI.
+
+Ledger's own tools are `get_finances` (account facts in cents) and
+`create_goal` (Rust-computed weekly amount and percent; opens the animated
+native goal sheet). Streamed text, thinking, tool status and `a2ui` messages
+arrive as `UiDelta`s over a channel the TSX pump pulls with
+`Agent.nextEvents()`.
+
+The pill at the top right of Home shows the active model (green dot) or
+`Demo script`; tap it to switch engines. With the agent on, a failed turn
+falls back to the built-in scripted demo, so the app is never a dead end.
+`docs/agent-a2ui.md` has the architecture, the A2UI protocol, the catalog and
+the remaining limitations.
+
 ## Screens
 
 `shots/` holds the whole flow, captured on macOS: home, the four personas, thinking, the balance
@@ -58,9 +94,16 @@ src/screens/
   HomeView.tsx              the greeting screen
   ChatView.tsx              the conversation, frosted-glass header buttons
   GoalSheet.tsx             the loading state and the success state
-ext/pi-bunny-native/        the app's Rust: `Ledger.money/whole/percent/weekly`
+ext/pi-bunny-native/        the app's Rust: `Ledger.money/whole/percent/weekly`,
+                            `Agent` (rpi harness bridge, models, tools) and
+                            `A2ui` (validation, surfaces, the `a2ui` tool)
+src/agent.ts                the TSX pull loop over `Agent.nextEvents()`
+src/a2ui-core.ts            A2UI renderer core: surfaces, data model, bindings, actions
+src/a2ui.tsx                A2UI 1.0 -> nsh components (basic catalog + domain palette)
+docs/agent-a2ui.md          agent backend + A2UI scheme notes
 vendor/nsh-icon*/           the `nsh-icon` + `nsh-icon-lucide` nmhs (see below)
-App.test.tsx                the flow, headless
+App.test.tsx                the flow, headless (scripted + A2UI/agent stubs)
+Live.test.tsx               one real turn through the fixed local gateway
 Gallery.test.tsx            the screenshots, `--target macos`
 ```
 

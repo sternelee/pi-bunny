@@ -18,6 +18,14 @@ async function shot(app: Awaited<ReturnType<typeof open>>, path: string): Promis
 test("captures every screen", async () => {
   const app = await open("./App.tsx", { width: 980, height: 950, network: "live" });
   await app.wait(1000);
+  // These shots are of the built-in scripted demo. When a model is configured
+  // the Home pill shows its name: tap it to switch to the demo script, so the
+  // captures (and the model calls behind them) stay deterministic. Module
+  // stand-ins are headless-only, hence the tap rather than `modules`.
+  if (!app.texts().includes("Demo script")) {
+    await app.press("id:agent-mode");
+    await app.wait(300);
+  }
   if (!(await shot(app, "shots/01-home.png"))) return;
 
   await app.press("Coach");

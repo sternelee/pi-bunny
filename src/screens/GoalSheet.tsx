@@ -1,5 +1,6 @@
 // The goal ceremony: a sheet that slides up, thinks for a moment, then shows
-// the new Lisbon goal filling itself.
+// the new goal filling itself. The plan (name, target, saved, weeks) comes
+// from `store.goal()`; it defaults to the Lisbon trip.
 import { createAnimatedValue, createMotion, Easing, effect, signal, Text, View } from "nsh";
 import { Ledger } from "pi-bunny-native";
 import { Ambience } from "../components/Ambience";
@@ -9,20 +10,18 @@ import type { LedgerStore } from "../store";
 import { alpha } from "../components/Mascot";
 import { cardShadow, ink, inkSoft } from "../theme";
 
-/** The goal: $1,800 by March, 14 weeks out. */
-const TARGET_CENTS = 180_000;
-const WEEKS = 14;
-
-/** Dollars saved so far, counted up from `from` to `to` over 1.5 s. */
-function savedCounter(on: () => boolean, from: number, to: number) {
-  const saved = signal(from);
+/** Dollars saved so far, counted up from `from()` to `to()` over 1.5 s. */
+function savedCounter(on: () => boolean, from: () => number, to: () => number) {
+  const saved = signal(from());
   effect(() => {
     if (!on()) return;
+    const a = from();
+    const b = to();
     const start = performance.now();
     const id = setInterval(() => {
       const t = Math.min(1, (performance.now() - start) / 1500);
       const eased = 1 - Math.pow(1 - t, 3);
-      saved.set(Math.round(from + (to - from) * eased));
+      saved.set(Math.round(a + (b - a) * eased));
       if (t >= 1) clearInterval(id);
     }, 40);
     return () => clearInterval(id);
@@ -31,11 +30,11 @@ function savedCounter(on: () => boolean, from: number, to: number) {
 }
 
 /** The fill grows on a native animated value: layout never waits for JS. */
-function Bar(props: { on: () => boolean }) {
+function Bar(props: { on: () => boolean; to: () => number }) {
   const fill = createAnimatedValue(0.1);
   effect(() => {
     if (!props.on()) return;
-    void fill.timing(0.29, { duration: 1500, easing: Easing.out(Easing.cubic) });
+    void fill.timing(props.to(), { duration: 1500, easing: Easing.out(Easing.cubic) });
   });
   return (
     <View style={{ height: 8, borderRadius: 8, backgroundColor: "#E9F1FA", overflow: "hidden" }}>
@@ -77,8 +76,12 @@ export function GoalSheet(props: { store: LedgerStore }) {
   const panel = createMotion({ enter: "slideInUp" });
   const done = createMotion({ enter: "fadeInUp", delay: 120 });
   const success = () => store.goalStage() === "success";
-  const saved = savedCounter(success, 176, 520);
-  const percent = () => Ledger.percent(saved() * 100, TARGET_CENTS);
+  const plan = () => store.goal();
+  const savedTarget = () => Math.round(plan().savedCents / 100);
+  // The counter eases up to the plan's saved amount (Lisbon: $176 → $520).
+  const saved = savedCounter(success, () => Math.round(savedTarget() * 0.34), savedTarget);
+  const percent = () => Ledger.percent(saved() * 100, plan().targetCents);
+  const fillTo = () => Ledger.percent(plan().savedCents, plan().targetCents) / 100;
   const blue = "#4BA3FF";
 
   return (
@@ -177,7 +180,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
                 </View>
 
                 <Text style={{ fontSize: 23, fontWeight: "700", color: ink, letterSpacing: -0.7, marginTop: 14 }}>
-                  Lisbon goal created
+                  {`${plan().name} goal created`}
                 </Text>
                 <Text
                   style={{
@@ -190,7 +193,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
                     letterSpacing: -0.1,
                   }}
                 >
-                  {`Ledger will move ${Ledger.whole(Ledger.weekly(TARGET_CENTS, WEEKS))} into your Lisbon fund every Friday. You'll hit ${Ledger.whole(TARGET_CENTS)} by Mar 8.`}
+                  {`Ledger will move ${Ledger.whole(Ledger.weekly(plan().targetCents, plan().weeks))} into your ${plan().name} fund every Friday. You'll hit ${Ledger.whole(plan().targetCents)} in ${plan().weeks} weeks.`}
                 </Text>
 
                 <View
@@ -209,8 +212,10 @@ export function GoalSheet(props: { store: LedgerStore }) {
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                     <Thumb />
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontSize: 14.5, fontWeight: "700", color: ink, letterSpacing: -0.25 }}>Lisbon · Mar 8–13</Text>
-                      <Text style={{ fontSize: 11.5, color: inkSoft }}>{`${WEEKS} weeks to go`}</Text>
+                      <Text style={{ fontSize: 14.5, fontWeight: "700", color: ink, letterSpacing: -0.25 }}>
+                        {plan().name === "Lisbon" ? "Lisbon · Mar 8–13" : plan().name}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: inkSoft }}>{`${plan().weeks} weeks to go`}</Text>
                     </View>
                     <Text style={{ fontSize: 15, fontWeight: "700", color: blue, fontVariant: ["tabular-nums"] }}>
                       {percent()}%
@@ -218,7 +223,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
                   </View>
 
                   <View style={{ height: 8, borderRadius: 8, backgroundColor: "#E9F1FA", overflow: "hidden" }}>
-                    <Bar on={success} />
+                    <Bar on={success} to={fillTo} />
                   </View>
 
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
@@ -226,7 +231,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
                       {`${Ledger.whole(saved() * 100)} saved`}
                     </Text>
                     <Text style={{ fontSize: 12, color: inkSoft, fontVariant: ["tabular-nums"] }}>
-                      {`${Ledger.whole(TARGET_CENTS - saved() * 100)} to go`}
+                      {`${Ledger.whole(Math.max(0, plan().targetCents - saved() * 100))} to go`}
                     </Text>
                   </View>
 
