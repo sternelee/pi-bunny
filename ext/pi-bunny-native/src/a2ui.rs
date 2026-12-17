@@ -549,6 +549,12 @@ fn validate_component(def: &Value, ids: &mut HashSet<String>) -> Result<(), Stri
                 // A binding ({"@path": ...}) is allowed; a literal must be an array.
                 if v.is_object() {
                     check_binding(v, "tokens", true).map_err(at)?;
+                    let o = v.as_object().unwrap();
+                    if !o.contains_key("@path") && !o.contains_key("@call") {
+                        return Err(at(
+                            "tokens 必须是数组，或 {\"@path\": \"/…\"} 这样的数据绑定".into(),
+                        ));
+                    }
                 } else {
                     let arr = v
                         .as_array()
@@ -556,6 +562,7 @@ fn validate_component(def: &Value, ids: &mut HashSet<String>) -> Result<(), Stri
                     if arr.is_empty() || arr.len() > 200 {
                         return Err(at("tokens 需要 1 到 200 项".into()));
                     }
+                    let mut task_ids: HashSet<String> = HashSet::new();
                     for (i, t) in arr.iter().enumerate() {
                         let o = t
                             .as_object()
@@ -577,11 +584,18 @@ fn validate_component(def: &Value, ids: &mut HashSet<String>) -> Result<(), Stri
                                 }
                             }
                             "inlineTask" | "task" => {
-                                if o.get("id")
-                                    .and_then(Value::as_str)
-                                    .map_or(true, |v| v.trim().is_empty())
-                                {
-                                    return Err(at(format!("tokens[{i}]（inlineTask）需要非空 id")));
+                                let tid = match o.get("id").and_then(Value::as_str) {
+                                    Some(v) if !v.trim().is_empty() => v.trim().to_string(),
+                                    _ => {
+                                        return Err(at(format!(
+                                            "tokens[{i}]（inlineTask）需要非空 id"
+                                        )))
+                                    }
+                                };
+                                if !task_ids.insert(tid.clone()) {
+                                    return Err(at(format!(
+                                        "tokens[{i}]：inlineTask 的 id 重复：{tid}（每个任务在段落里要有唯一的 id）"
+                                    )));
                                 }
                                 if o.get("label")
                                     .and_then(Value::as_str)
@@ -1912,6 +1926,40 @@ mod tests {
         );
         assert_eq!(bad_rich.errors.len(), 1, "{:?}", bad_rich.errors);
         assert!(bad_rich.errors[0].contains("label"), "{}", bad_rich.errors[0]);
+
+        // A duplicate task id is rejected: overlays and keys are per id.
+        let dup_ids = run_batch(
+            &[json!({"createSurface": {"surfaceId": "bad4", "components": [
+                {"id": "root", "component": "RichParagraph", "tokens": [
+                    {"kind": "inlineTask", "id": "t1", "label": "a"},
+                    {"kind": "inlineTask", "id": "t1", "label": "b"}
+                ]}
+            ]}})],
+            &t,
+            None,
+        );
+        assert_eq!(dup_ids.errors.len(), 1, "{:?}", dup_ids.errors);
+        assert!(dup_ids.errors[0].contains("重复"), "{}", dup_ids.errors[0]);
+
+        // A literal object that is not a binding is not a token array.
+        let obj_tokens = run_batch(
+            &[json!({"createSurface": {"surfaceId": "bad5", "components": [
+                {"id": "root", "component": "RichParagraph", "tokens": {"kind": "text", "value": "x"}}
+            ]}})],
+            &t,
+            None,
+        );
+        assert_eq!(obj_tokens.errors.len(), 1, "{:?}", obj_tokens.errors);
+        assert!(obj_tokens.errors[0].contains("tokens"), "{}", obj_tokens.errors[0]);
+
+        // A binding for tokens passes validation (data supplied at render time).
+        let bound_msg = json!({"createSurface": {
+            "surfaceId": "ok-bound",
+            "components": [{"id": "root", "component": "RichParagraph", "tokens": {"@path": "/tokens"}}],
+            "dataModel": {"tokens": [{"kind": "text", "value": "x"}]}
+        }});
+        let bound = run_batch(&[bound_msg], &t, None);
+        assert!(bound.errors.is_empty(), "{:?}", bound.errors);
         forget_session("domain");
 
         // Missing or malformed parameters name the component and the field.

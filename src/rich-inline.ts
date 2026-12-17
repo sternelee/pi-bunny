@@ -98,6 +98,13 @@ export function parseRich(input: string, final = true): ParsedRich {
   };
   const n = input.length;
   let i = 0;
+  // A directive that is not complete yet: while streaming hold it back as
+  // pending; in a final (complete) string it is just text the author wrote.
+  const hold = (start: number): ParsedRich | null => {
+    if (final) return null;
+    flush();
+    return { tokens, pending: input.slice(start) };
+  };
   while (i < n) {
     const ch = input[i];
     if (ch !== ":") {
@@ -114,8 +121,8 @@ export function parseRich(input: string, final = true): ParsedRich {
     if (rawName === "") {
       // Just a ":" — at the end of the buffer it may start a directive.
       if (j >= n) {
-        flush();
-        return { tokens, pending: input.slice(i) };
+        const h = hold(i);
+        if (h) return h;
       }
       text += ch;
       i++;
@@ -125,8 +132,8 @@ export function parseRich(input: string, final = true): ParsedRich {
     if (!KNOWN_DIRECTIVES.includes(name)) {
       // A prefix of a known directive at the end of the buffer: keep buffering.
       if (j >= n && isPrefixOfDirective(name)) {
-        flush();
-        return { tokens, pending: input.slice(i) };
+        const h = hold(i);
+        if (h) return h;
       }
       text += ch;
       i++;
@@ -135,8 +142,11 @@ export function parseRich(input: string, final = true): ParsedRich {
 
     if (j >= n) {
       // e.g. ":task" — wait for its `[` / `{`.
-      flush();
-      return { tokens, pending: input.slice(i) };
+      const h = hold(i);
+      if (h) return h;
+      text += ch;
+      i++;
+      continue;
     }
     const next = input[j];
 
@@ -148,8 +158,11 @@ export function parseRich(input: string, final = true): ParsedRich {
       }
       const close = input.indexOf("]", j + 1);
       if (close === -1) {
-        flush();
-        return { tokens, pending: input.slice(i) };
+        const h = hold(i);
+        if (h) return h;
+        text += ch;
+        i++;
+        continue;
       }
       const stickerName = input.slice(j + 1, close).trim() || "dot";
       flush();
@@ -166,8 +179,11 @@ export function parseRich(input: string, final = true): ParsedRich {
       }
       const close = input.indexOf("]", j + 1);
       if (close === -1) {
-        flush();
-        return { tokens, pending: input.slice(i) };
+        const h = hold(i);
+        if (h) return h;
+        text += ch;
+        i++;
+        continue;
       }
       const label = input.slice(j + 1, close).trim();
       let k = close + 1;
@@ -182,8 +198,11 @@ export function parseRich(input: string, final = true): ParsedRich {
       if (k < n && input[k] === "{") {
         const end = findBraceEnd(input, k);
         if (end === -1) {
-          flush();
-          return { tokens, pending: input.slice(i) };
+          const h = hold(i);
+          if (h) return h;
+          text += ch;
+          i++;
+          continue;
         }
         attrs = parseAttrs(input.slice(k + 1, end));
         k = end + 1;
@@ -214,8 +233,11 @@ export function parseRich(input: string, final = true): ParsedRich {
     }
     const end = findBraceEnd(input, j);
     if (end === -1) {
-      flush();
-      return { tokens, pending: input.slice(i) };
+      const h = hold(i);
+      if (h) return h;
+      text += ch;
+      i++;
+      continue;
     }
     const attrs = parseAttrs(input.slice(j + 1, end));
     flush();
@@ -438,8 +460,12 @@ export type StickerResolution = { kind: "draw"; key: StickerKey } | { kind: "emo
  * of rendering a broken image or leaking syntax.
  */
 export function resolveSticker(name: string): StickerResolution {
-  const raw = String(name ?? "").trim().toLowerCase();
-  const candidate = raw.replace(/^:?sticker\[?|\]?$/g, "").trim();
+  let candidate = String(name ?? "").trim().toLowerCase();
+  // Accept both a bare key ("sun") and the DSL spelling (":sticker[sun]").
+  if (candidate.startsWith(":sticker[")) candidate = candidate.slice(":sticker[".length);
+  else if (candidate.startsWith("sticker[")) candidate = candidate.slice("sticker[".length);
+  if (candidate.endsWith("]")) candidate = candidate.slice(0, -1);
+  candidate = candidate.trim();
   const canonical = (STICKER_KEYS as readonly string[]).includes(candidate)
     ? (candidate as StickerKey)
     : undefined;
@@ -463,7 +489,7 @@ const LABEL_RULES: [RegExp, StickerKey][] = [
   [/会议|meeting|会|calendar|日程|appointment|预约/i, "calendar"],
   [/书|read|读书|study|学习|阅读/i, "book"],
   [/钱|账|预算|budget|save|存|saving|pay|付|bill|账/i, "coin"],
-  [/买|购|shop|buy|grocery| groceries|超市|菜/i, "cart"],
+  [/买|购|shop|buy|grocer|超市|菜/i, "cart"],
   [/水|water|drink|喝/i, "water"],
   [/心|heart|健康|health|体检/i, "heart"],
   [/星|star|目标|goal|flag/i, "star"],
@@ -534,12 +560,6 @@ export interface RichParagraphData {
   countGroup?: string;
 }
 
-function paragraphKey(surfaceId: string, id: string): string {
-  return `${surfaceId}/${id}`;
-}
-
-export { paragraphKey };
-
 function taskSlot(pkey: string, taskId: string): string {
   return `${pkey}#${taskId}`;
 }
@@ -581,6 +601,18 @@ class RichStore {
       return;
     }
     this.paragraphs.set(key, { key, ...data });
+  }
+
+  /**
+   * The paragraph is gone (its surface was deleted or the component removed):
+   * drop it from the registry so the agent summary does not carry stale
+   * state. Local overlays survive, so a paragraph re-created with the same
+   * slot keeps its optimistic state.
+   */
+  unregister(key: string): void {
+    if (!this.paragraphs.has(key)) return;
+    this.paragraphs.delete(key);
+    this.emit();
   }
 
   /** The task's current (locally overridden or token-default) state. */

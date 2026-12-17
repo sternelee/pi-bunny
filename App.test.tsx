@@ -533,6 +533,23 @@ test("Rich Inline Flow: streaming parse never renders half a directive", () => {
   expect(ps.tokens.some((t) => t.kind === "sticker")).toBe(false);
 });
 
+test("Rich Inline Flow: in a final string an incomplete directive is literal text", () => {
+  // Streaming (final=false) holds a half directive back as pending…
+  const streaming = parseRich("use :sticker[ or :task[abc", false);
+  expect(streaming.pending.startsWith(":sticker[")).toBe(true);
+  // …while a finished paragraph keeps it as the text the author wrote,
+  // instead of silently dropping it.
+  const literal = parseRich("use :sticker[ or :task[abc");
+  expect(literal.pending).toBe("");
+  const text = literal.tokens.map((t) => (t.kind === "text" ? t.value : "")).join("");
+  expect(text).toBe("use :sticker[ or :task[abc");
+  // A dangling ":sticker" or ":task" at the end is text too.
+  expect(parseRich("end :task").tokens.map((t) => (t.kind === "text" ? t.value : "")).join("")).toBe("end :task");
+  // A complete :task[label] without attributes still emits a task in final mode.
+  const t = parseRich("go :task[跑步] now");
+  expect(t.tokens.some((x) => x.kind === "inlineTask")).toBe(true);
+});
+
 test("Rich Inline Flow: JSON tokens normalize like the DSL", () => {
   const tokens = normalizeTokens([
     { kind: "text", value: "Today is " },
@@ -595,6 +612,16 @@ test("Rich Inline Flow: local optimistic state and the agent summary", () => {
   expect(added).toBeTruthy();
   expect(added!.icon).toBe("coffee");
   expect(richStore.stats(pkey, tokens, "plan")).toEqual({ total: 4, done: 2 });
+
+  // Removing the paragraph (surface deleted / component removed) drops it
+  // from the registry, so the summary no longer carries its state.
+  const before = richStore.summary();
+  expect(before).toContain("plan:");
+  richStore.unregister(pkey);
+  expect(richStore.summary()).toBe("");
+  // Local overlays survive a re-register at the same slot.
+  richStore.register(pkey, { surfaceId: "unit", id: "note", tokens, meta: "写于 9:46", countGroup: "plan" });
+  expect(richStore.stateOf(pkey, t2).done).toBe(true);
 
   // The summary sent with the next turn carries all of it.
   const summary = richStore.summary();

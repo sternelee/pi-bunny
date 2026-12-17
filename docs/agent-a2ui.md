@@ -274,7 +274,7 @@ env -u RUSTC_WRAPPER nsh run      # real app; the Home pill shows the model
 | --- | --- |
 | `cargo check` in `ext/pi-bunny-native` | clean, no warnings |
 | `nsh check` | passed, 0 errors |
-| `nsh test` | **41 tests: 38 passed, 0 failed, 3 skipped** (the 3 skipped are the vendored icon doc tests); Rust `a2ui::tests::*` + the live gateway test run inside it |
+| `nsh test` | **42 tests: 39 passed, 0 failed, 3 skipped** (the 3 skipped are the vendored icon doc tests); Rust `a2ui::tests::*` + the live gateway test run inside it |
 | `nsh test Live.test.tsx` | 1 test: a real turn through `http://127.0.0.1:3425/v1` with `group/auto` (needs the local gateway running) |
 
 Headless tests that matter for this change:
@@ -304,16 +304,22 @@ Headless tests that matter for this change:
   cycles, surface lifecycle, `complete_elements` at every truncation point,
   streaming dedupe, capabilities (24 components, both catalogs), the prompt
   example being a valid batch, and the domain palette (including RichParagraph
-  tokens/DSL) validating with its parameters.
-- Rich Inline Flow (6 tests in `App.test.tsx`):
+  tokens/DSL) validating with its parameters — token objects must be bindings,
+  task ids must be unique, unknown token kinds and missing labels are named.
+- Rich Inline Flow (7 tests in `App.test.tsx`):
   - DSL parses into text/stickers/tasks/add-buttons and groups;
   - streaming parse at every truncation point never renders half a directive
     (non-text tokens at a cut are a prefix of the full stream, pending starts
     with `:`);
+  - in a final string an incomplete directive is literal text (never dropped),
+    while streaming holds it as pending; complete `:task[label]` at the end of a
+    final string still emits a task;
   - JSON tokens normalise like the DSL (unknown kinds dropped);
   - sticker synonyms, emoji fallback and `•` default; local label → icon rules;
   - local optimistic state: toggle/time/remind/add update counts and the agent
-    summary (`[done]`, `[open]`, time, `[remind]`);
+    summary (`[done]`, `[open]`, time, `[remind]`); `unregister` (paragraph
+    removed from the surface) drops it from the summary while overlays survive
+    a re-register;
   - rendered `RichParagraph` (DSL via a stubbed `a2ui` delta): one text node
     holds prose + task labels, footer `Written 9:46 · 1 of 3 done`, pressing
     `Toggle 给妈妈打电话` recounts to `2 of 3 done`, the inline `+` opens the

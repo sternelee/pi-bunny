@@ -280,7 +280,9 @@ export function RichParagraphView(props: {
   const timeDraft = signal("");
   const editTask = signal<RichTaskToken | null>(null);
 
-  // Keep the store's copy of the tokens current (for the agent summary).
+  // Keep the store's copy of the tokens current (for the agent summary), and
+  // drop it when the paragraph goes away (surface deleted, component removed)
+  // so the summary never carries stale state.
   effect(() => {
     richStore.register(props.pkey, {
       surfaceId: props.surfaceId,
@@ -289,6 +291,7 @@ export function RichParagraphView(props: {
       meta: props.meta ? props.meta() : undefined,
       countGroup: props.countGroup ? props.countGroup() : undefined,
     });
+    return () => richStore.unregister(props.pkey);
   });
 
   const items = () => {
