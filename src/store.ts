@@ -11,6 +11,7 @@ import { A2ui, Agent, Ledger } from "pi-bunny-native";
 import type { UiDelta } from "pi-bunny-native";
 import { agentAvailable, agentModelLabel, startAgentPump } from "./agent";
 import { a2uiStore, type A2uiAction } from "./a2ui-core";
+import { richStore } from "./rich-inline";
 import type { PersonaId } from "./theme";
 
 export type { UiDelta };
@@ -458,7 +459,12 @@ export function createLedger(): LedgerStore {
       ensurePump();
       thinkBuf = "";
       thinking.set(null);
-      void Agent.send(question).catch(() => {
+      // Any inline (RichParagraph) toggles/adds/times the user made locally
+      // ride along as a compact context summary, so the agent sees the
+      // current state without a round trip per tap.
+      const summary = richStore.summary();
+      const prompt = summary !== "" ? `${question}\n\n${summary}` : question;
+      void Agent.send(prompt).catch(() => {
         // Offline or provider failure: fall back to the built-in demo script
         // so the app never becomes a dead end. Its late deltas are dropped
         // because agentRun is now false.
@@ -567,6 +573,7 @@ export function createLedger(): LedgerStore {
         // Native module unavailable (e.g. stubbed out in tests).
       }
       a2uiStore.removeSession(A2UI_SESSION);
+      richStore.reset();
       if (agentOn()) {
         // Aborts an in-flight run and drains its queued deltas in Rust.
         void Agent.reset().catch(() => {});

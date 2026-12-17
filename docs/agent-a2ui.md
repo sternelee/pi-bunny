@@ -63,6 +63,7 @@ split**:
 | `ActionTripCard` | itinerary card with the Create goal / Book buttons; Create turns into `✓ Goal created` optimistically and sends `action.event name "create_goal"` |
 | `QuickReplyChips` | follow-up chips; a tap sends `action.event name "suggest"` with `userMessage` = the chip text |
 | `GoalProgressCard` | progress bar entrance animation, percentage and rolling amounts, computed from cents in Rust |
+| `RichParagraph` | an inline rich text flow: hand-drawn stickers, tappable task items with strikethrough + green-check pop, reminder time/bell, inline "+" add button — all flowing inside one paragraph (see §3.1) |
 
 The catalog id is `https://ledger.app/a2ui/catalogs/domain/v1`; basic components
 remain available for anything outside the palette. App-specific ceremonies (the
@@ -198,6 +199,67 @@ the same moods, so the shell behaves identically with either engine.
   template edges); a cycle is rejected whole with the path printed. The
   renderer also caps nesting depth.
 
+### 3.1 Rich Inline Flow (RichParagraph)
+
+Block cards are the wrong shape for expressive text: a journal note or a to-do
+summary should read as prose with tiny objects *inside* the lines, wrapping
+with the words. Nesting `Row`/`Column` boxes cannot do that (an inline item
+would either force its own line or break wrapping). Ledger adds a **Rich Inline
+Flow** renderer:
+
+```text
+A2UI RichParagraph (domain component)
+  ├─ text: "今天是 :sticker[sun] 晴天。打算：:task[做完幻灯片]{id=t1 icon=note done=true}… :add-btn{group=plan}"
+  │        or tokens: [{kind:"text"…}, {kind:"sticker",name:"sun"}, {kind:"inlineTask",…}, {kind:"inlineAdd",…}]
+  ▼  src/rich-inline.ts  (pure data layer)
+  │   DSL parser (streaming-safe) · token normalisation · sticker registry + emoji fallback
+  │   local optimistic store: done/time/remind overlays, added tasks, editing slot · agent summary
+  ▼  src/rich-inline.tsx  (native renderer)
+  │   ONE nsh <Text> whose children are inline boxes: text runs, <Sticker> (Canvas art,
+  │   white die-cut border, tilt, drop shadow), task icon (press → toggle), task label span
+  │   (strikethrough + grey when done), time box, bell, inline "+" button (22×22)
+  │   nsh's text layout flows and wraps them with the words (a task label can break across lines)
+  ▼  footer: meta + derived counts ("Written 9:46 · 1 of 3 done") recomputed locally
+```
+
+- **Protocol**: `RichParagraph` accepts `tokens` (JSON tokens, 方案 B) or `text`
+  (the compact inline DSL, 方案 A) — both normalised to the same token model.
+  Tokens: `text`, `break`, `sticker{name}`, `inlineTask{id,label,icon,done,time?,remind?}`,
+  `inlineAdd{group}`. Tasks before an `inlineAdd{group}` belong to that group.
+  Optional `meta` prefixes the footer; optional `countGroup` chooses which
+  group the footer counts. Validated in Rust (`a2ui.rs`) — unknown token kinds,
+  missing ids/labels, malformed tokens are rejected with hints for the model.
+- **Streaming safety**: `parseRich(input, final=false)` holds back an unfinished
+  directive (a partial `:sticker[`, a `:task[` without `]`/`{…}`, a `:task[label]`
+  at the buffer end that may still get attributes) as `pending`; the renderer
+  only shows complete tokens, so raw syntax never flashes.
+- **Sticker registry**: a hand-drawn native vector set drawn on nsh `Canvas`
+  (sun, check, phone, sneaker, gift, tooth, bell, coffee, calendar, note, book,
+  coin, heart, star, music, mail, cart, water, task, dot) with a white
+  die-cut border, per-sticker tilt and soft shadow — no system emoji glyphs for
+  the core set. Names resolve through a synonym table; a name the set cannot
+  draw falls back to a mapped emoji (e.g. `cake` → 🎂) and finally to `•` —
+  never a broken image or raw syntax.
+- **Interaction (all local, zero model round trips)**: tapping a task's sticker
+  or label toggles it (label gets a strikethrough + grey, the sticker pops to
+  the green check with a spring scale keyframe); the inline "+" opens an input
+  right under the paragraph and adds a task, picking its sticker with a local
+  keyword rule (`买咖啡` → coffee, `跑步` → sneaker, …); the time box opens a
+  small `HH:MM` editor; the bell toggles the reminder. The footer count is
+  derived from the local store and updates instantly.
+- **Agent sync**: inline interactions never call the model. On the user's next
+  turn, `store.send` appends `richStore.summary()` — a compact state block
+  (`[Inline list state …] - plan: 做完幻灯片 [done]; 买咖啡 [open] …`) — to the
+  agent prompt (the user bubble stays the user's text). `newChat` resets the
+  store.
+
+```
+src/rich-inline.ts      pure data: DSL parser, normaliseTokens, sticker resolve/fallback,
+                        iconForLabel, groupsOf, richStore (overlays, added, summary)
+src/rich-stickers.tsx   the Canvas sticker set + <Sticker> (tilt, border, shadow, emoji fallback)
+src/rich-paragraph.tsx  <RichParagraphView> the inline renderer + local editors
+```
+
 ## 4. Verification
 
 ```sh
@@ -212,7 +274,7 @@ env -u RUSTC_WRAPPER nsh run      # real app; the Home pill shows the model
 | --- | --- |
 | `cargo check` in `ext/pi-bunny-native` | clean, no warnings |
 | `nsh check` | passed, 0 errors |
-| `nsh test` | **35 tests: 32 passed, 0 failed, 3 skipped** (the 3 skipped are the vendored icon doc tests); Rust `a2ui::tests::*` (15) + the live gateway test run inside it |
+| `nsh test` | **41 tests: 38 passed, 0 failed, 3 skipped** (the 3 skipped are the vendored icon doc tests); Rust `a2ui::tests::*` + the live gateway test run inside it |
 | `nsh test Live.test.tsx` | 1 test: a real turn through `http://127.0.0.1:3425/v1` with `group/auto` (needs the local gateway running) |
 
 Headless tests that matter for this change:
@@ -238,11 +300,26 @@ Headless tests that matter for this change:
   `formatString` `userMessage`, and the built action envelope.
 - `falls back to the demo script when the agent cannot answer` and
   `the agent pill toggles between the agent and the demo script`.
-- Rust `a2ui::tests::*` (15): message parsing, legacy hints, component
-  validation, cycles, surface lifecycle, `complete_elements` at every truncation
-  point, streaming dedupe, capabilities (23 components, both catalogs), the
-  prompt example being a valid batch, and the domain palette validating with
-  its parameters (and failing with the component named when they are missing).
+- Rust `a2ui::tests::*`: message parsing, legacy hints, component validation,
+  cycles, surface lifecycle, `complete_elements` at every truncation point,
+  streaming dedupe, capabilities (24 components, both catalogs), the prompt
+  example being a valid batch, and the domain palette (including RichParagraph
+  tokens/DSL) validating with its parameters.
+- Rich Inline Flow (6 tests in `App.test.tsx`):
+  - DSL parses into text/stickers/tasks/add-buttons and groups;
+  - streaming parse at every truncation point never renders half a directive
+    (non-text tokens at a cut are a prefix of the full stream, pending starts
+    with `:`);
+  - JSON tokens normalise like the DSL (unknown kinds dropped);
+  - sticker synonyms, emoji fallback and `•` default; local label → icon rules;
+  - local optimistic state: toggle/time/remind/add update counts and the agent
+    summary (`[done]`, `[open]`, time, `[remind]`);
+  - rendered `RichParagraph` (DSL via a stubbed `a2ui` delta): one text node
+    holds prose + task labels, footer `Written 9:46 · 1 of 3 done`, pressing
+    `Toggle 给妈妈打电话` recounts to `2 of 3 done`, the inline `+` opens the
+    editor and adds `买咖啡` (`2 of 4 done`), the bell/time controls respond, no
+    agent turn is started by any inline tap, and the next `Agent.send` prompt
+    carries the inline state summary.
 
 ## 5. Known limitations / next steps
 
@@ -258,6 +335,16 @@ Headless tests that matter for this change:
 - The domain palette is deliberately closed: a new business component means a
   Rust validation arm plus a native renderer. That is the trade-off for UI that
   looks like Ledger instead of a generated form.
+- Rich Inline Flow notes: nested `<Text>` spans and inline `<View>`s wire
+  layout correctly on the real host (verified by a macOS screenshot: the
+  paragraph wraps across lines with stickers, strikethrough tasks, time, bell
+  and "+" inline); the headless layout model places inline attachments only
+  approximately, so headless tests press inline controls by their corner and
+  assert the paragraph as one text node. Tapping a task label works on touch
+  (inline text span `onPress`); the sticker is the separate accessible button
+  (`Toggle <label>`). Cells added via `+` use the local keyword→sticker rule;
+  no model call is made. `RichParagraph` is rendered via the A2UI tool; the
+  scripted demo does not emit it.
 - The live model path is covered by `Live.test.tsx` (fixed local gateway,
   `group/auto`), which requires the gateway at `127.0.0.1:3425` to be running;
   without it that one test fails and the rest of the suite is unaffected.

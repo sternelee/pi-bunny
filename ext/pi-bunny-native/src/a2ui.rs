@@ -85,6 +85,7 @@ const DOMAIN_COMPONENTS: &[&str] = &[
     "ActionTripCard",
     "QuickReplyChips",
     "GoalProgressCard",
+    "RichParagraph",
 ];
 
 /// 渲染端实现了的目录函数（给能力声明用）。
@@ -536,6 +537,96 @@ fn validate_component(def: &Value, ids: &mut HashSet<String>) -> Result<(), Stri
             }
             if let Some(n) = obj.get("name") {
                 check_binding(n, "name", true).map_err(at)?;
+            }
+        }
+        "RichParagraph" => {
+            let has_tokens = obj.get("tokens").is_some();
+            let has_text = obj.get("text").is_some();
+            if !has_tokens && !has_text {
+                return Err(at("需要 tokens 数组（行内 token）或 text（行内 DSL 字符串）".into()));
+            }
+            if let Some(v) = obj.get("tokens") {
+                // A binding ({"@path": ...}) is allowed; a literal must be an array.
+                if v.is_object() {
+                    check_binding(v, "tokens", true).map_err(at)?;
+                } else {
+                    let arr = v
+                        .as_array()
+                        .ok_or_else(|| at("tokens 必须是数组".into()))?;
+                    if arr.is_empty() || arr.len() > 200 {
+                        return Err(at("tokens 需要 1 到 200 项".into()));
+                    }
+                    for (i, t) in arr.iter().enumerate() {
+                        let o = t
+                            .as_object()
+                            .ok_or_else(|| at(format!("tokens[{i}] 必须是对象")))?;
+                        let kind = o.get("kind").and_then(Value::as_str).unwrap_or("");
+                        match kind {
+                            "text" => {
+                                if !o.get("value").map_or(false, Value::is_string) {
+                                    return Err(at(format!("tokens[{i}]（text）需要字符串 value")));
+                                }
+                            }
+                            "break" => {}
+                            "sticker" => {
+                                if o.get("name")
+                                    .and_then(Value::as_str)
+                                    .map_or(true, |v| v.trim().is_empty())
+                                {
+                                    return Err(at(format!("tokens[{i}]（sticker）需要非空 name")));
+                                }
+                            }
+                            "inlineTask" | "task" => {
+                                if o.get("id")
+                                    .and_then(Value::as_str)
+                                    .map_or(true, |v| v.trim().is_empty())
+                                {
+                                    return Err(at(format!("tokens[{i}]（inlineTask）需要非空 id")));
+                                }
+                                if o.get("label")
+                                    .and_then(Value::as_str)
+                                    .map_or(true, |v| v.trim().is_empty())
+                                {
+                                    return Err(at(format!("tokens[{i}]（inlineTask）需要非空 label")));
+                                }
+                                if let Some(d) = o.get("done") {
+                                    if !d.is_boolean() {
+                                        return Err(at(format!("tokens[{i}]（inlineTask）的 done 必须是布尔值")));
+                                    }
+                                }
+                                if let Some(r) = o.get("remind") {
+                                    if !r.is_boolean() {
+                                        return Err(at(format!("tokens[{i}]（inlineTask）的 remind 必须是布尔值")));
+                                    }
+                                }
+                            }
+                            "inlineAdd" | "add" => {
+                                if o.get("group")
+                                    .and_then(Value::as_str)
+                                    .map_or(true, |v| v.trim().is_empty())
+                                {
+                                    return Err(at(format!("tokens[{i}]（inlineAdd）需要非空 group")));
+                                }
+                            }
+                            other => {
+                                return Err(at(format!(
+                                    "tokens[{i}] 的 kind \"{other}\" 不认识（可用 text / break / sticker / inlineTask / inlineAdd）"
+                                )))
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(t) = obj.get("text") {
+                if !t.is_string() {
+                    return Err(at("text 必须是字符串（行内 DSL）".into()));
+                }
+            }
+            if let Some(m) = obj.get("meta") {
+                check_binding(m, "meta", true).map_err(at)?;
+            }
+            if let Some(g) = obj.get("countGroup") {
+                check_binding(g, "countGroup", true).map_err(at)?;
             }
         }
         "ChoicePicker" => {
@@ -1204,6 +1295,24 @@ When the user needs to fill in, choose or confirm something, or when content wor
 - change data only: `updateDataModel`: `surfaceId` + `path` (e.g. "/form/name") + `value`
 - remove: `deleteSurface`: `surfaceId`
 
+### Ledger domain components (REQUIRED for these cases — motion and layout are built in)
+On top of the basic catalog the app ships a domain palette, and it is the app's house style: set `catalogId: "https://ledger.app/a2ui/catalogs/domain/v1"`. Never rebuild a balance card, trip card, suggestion chips, goal progress or a note paragraph from `Card` / `Text` / `Row` / `Button` — a plain form-style reconstruction looks wrong in this app. Basic components are for everything else (forms, confirmations, lists, custom cards). Each domain component takes plain parameters and renders with the app's own animations:
+- `OdometerMetric`: `amount_cents` (integer cents) and optional `trend` (e.g. "$212 ahead of last week") — the rolling odometer balance card. Use it for the available balance.
+- `PhotoCollage`: `destination` and optional `photos` (1-6 image URLs; defaults to the app's Lisbon photos) — the staggered 3-photo collage with the frosted "<destination> · 3 photos" badge.
+- `ActionTripCard`: `destination`, `dates`, `note` — the itinerary card with two buttons. "Create <destination> goal" sends action.event name "create_goal" (the card optimistically shows "Goal created"); "Book" sends "book".
+- `QuickReplyChips`: `items` (1-6 strings) — tappable follow-up chips; a tap sends action.event name "suggest" with userMessage = the chip text.
+- `GoalProgressCard`: `name`, `target_cents`, `saved_cents`, `weeks` — the progress card with an animated bar, percentage and rolling amounts; use it to report a goal's state in the conversation. (The goal sheet itself is opened by the create_goal tool, not by this component.)
+- `RichParagraph`: an inline rich text flow (see below) — use it for notes, journals, to-do summaries and any expressive prose with stickers, tappable tasks, reminders and inline "+" buttons.
+
+### RichParagraph — an inline rich text flow (stickers, tasks, reminders)
+For everyday notes, journals, to-do summaries or any reply that reads best as expressive prose with little inline objects, use `RichParagraph`: it renders as ONE flowing paragraph, so stickers, task items and the "+" button wrap with the words like a handwritten note — NOT stacked cards. Give it either `tokens` (JSON, preferred) or `text` (the compact inline DSL, good when streaming). Tokens in order: plain text, stickers, task items and group "+" buttons; a group's tasks come before its `inlineAdd{group}` token.
+- JSON tokens: `{kind:"text", value:…}`, `{kind:"break"}`, `{kind:"sticker", name:…}`, `{kind:"inlineTask", id, label, icon, done, time?, remind?}`, `{kind:"inlineAdd", group}`.
+- Inline DSL for `text`: `:sticker[sun]`, `:task[Finish slides]{id="t1" icon="note" done=true}`, `:task[Dentist]{id="r2" icon="tooth" time="15:00" remind=true}`, `:add-btn{group="plan"}`.
+- Task ids must be unique within the paragraph. `icon` is one of the stickers: sun, check, phone, sneaker, gift, tooth, bell, coffee, calendar, note, book, coin, heart, star, music, mail, cart, water, task, dot (an unknown name degrades to an emoji or a dot). A `done` task shows the green check instead of its icon.
+- Optional `meta` (e.g. "Written 9:46") prefixes the footer; optional `countGroup` picks which group the footer counts (default: every task). The footer's "done of total done" is derived by the app.
+- All inline interaction (tapping a task to strike it through, adding an item with "+", editing the time, toggling the bell) happens locally in the app — do not redraw the paragraph for it; the next user turn carries the updated list state.
+Example: {"id":"p1","component":"RichParagraph","meta":"Written 9:46","countGroup":"plan","tokens":[{"kind":"text","value":"Today is "},{"kind":"sticker","name":"sun"},{"kind":"text","value":" sunny. Plan: "},{"kind":"inlineTask","id":"t1","label":"Finish slides","icon":"note","done":true},{"kind":"text","value":", "},{"kind":"inlineTask","id":"t2","label":"Call mom","icon":"phone"},{"kind":"text","value":" "},{"kind":"inlineAdd","group":"plan"}]}
+
 ### Components
 `components` is a flat list; components reference each other by id (not nested) and there must be a component with id "root":
 - `Column` / `Row` / `List`: `children` is an array of child ids, or {"path": "/path/to/array", "componentId": "template id"} to repeat a template per item (inside the template use relative paths without a leading /)
@@ -1753,7 +1862,7 @@ mod tests {
     fn capabilities_match_the_basic_catalog() {
         let caps: Value = serde_json::from_str(&capabilities_json()).unwrap();
         assert_eq!(caps["protocolVersion"], "1.0");
-        assert_eq!(caps["components"].as_array().unwrap().len(), 23);
+        assert_eq!(caps["components"].as_array().unwrap().len(), 24);
         assert_eq!(caps["functions"].as_array().unwrap().len(), 14);
         assert_eq!(caps["supportedCatalogIds"][0], CATALOG_ID);
         assert_eq!(caps["supportedCatalogIds"][1], LEDGER_CATALOG_ID);
@@ -1775,12 +1884,34 @@ mod tests {
                 {"id": "collage", "component": "PhotoCollage", "destination": "Lisbon"},
                 {"id": "trip", "component": "ActionTripCard", "destination": "Lisbon", "dates": "Mar 8–13", "note": "5 nights + flights · from $1,640"},
                 {"id": "chips", "component": "QuickReplyChips", "items": ["Can I afford Lisbon?", "How did I spend this week?"]},
-                {"id": "progress", "component": "GoalProgressCard", "name": "Kyoto", "target_cents": 240000, "saved_cents": 36000, "weeks": 12}
+                {"id": "progress", "component": "GoalProgressCard", "name": "Kyoto", "target_cents": 240000, "saved_cents": 36000, "weeks": 12},
+                {"id": "rich", "component": "RichParagraph", "tokens": [
+                    {"kind": "text", "value": "Today is "},
+                    {"kind": "sticker", "name": "sun"},
+                    {"kind": "inlineTask", "id": "t1", "label": "Finish slides", "icon": "note", "done": true},
+                    {"kind": "inlineAdd", "group": "plan"}
+                ]},
+                {"id": "rich2", "component": "RichParagraph", "text": "Today is :sticker[sun]. :task[Call mom]{id=\"t2\" icon=\"phone\"} :add-btn{group=\"plan\"}"}
             ]}})],
             &t,
             None,
         );
         assert!(full.errors.is_empty(), "{:?}", full.errors);
+        forget_session("domain");
+
+        // RichParagraph validation names the token and the field.
+        let bad_rich = run_batch(
+            &[json!({"createSurface": {"surfaceId": "bad3", "components": [
+                {"id": "root", "component": "RichParagraph", "tokens": [
+                    {"kind": "text", "value": "x"},
+                    {"kind": "inlineTask", "id": "t1"}
+                ]}
+            ]}})],
+            &t,
+            None,
+        );
+        assert_eq!(bad_rich.errors.len(), 1, "{:?}", bad_rich.errors);
+        assert!(bad_rich.errors[0].contains("label"), "{}", bad_rich.errors[0]);
         forget_session("domain");
 
         // Missing or malformed parameters name the component and the field.

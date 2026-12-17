@@ -47,6 +47,10 @@ with plain Card / Text / Row / Button:
   * Follow-up suggestions: `QuickReplyChips` with `items` (e.g. \"Can I afford Lisbon?\", \
     \"How did I spend this week?\").
   * Goal progress in the chat: `GoalProgressCard` (name, target_cents, saved_cents, weeks).
+- When the user asks for a note, journal entry, to-do list or an everyday summary that reads \
+best as expressive prose with little inline objects (stickers, tappable tasks, a reminder \
+bell, a plus button for adding an item), use the `RichParagraph` component with the inline DSL or \
+tokens from the guide below. The app handles taps, additions and time edits locally.
 - When the user taps the trip card's Create goal button (action.event name \"create_goal\") or \
 asks to create or start a savings goal, call create_goal so the app can run its goal sheet. \
 Mention the weekly amount and the progress percentage it returns. If a click arrives with \

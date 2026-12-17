@@ -45,6 +45,8 @@ import {
 } from "./a2ui-core";
 import { Ledger } from "pi-bunny-native";
 import { MoneyCard } from "./components/MoneyCard";
+import { normalizeTokens, parseRich, type RichToken } from "./rich-inline";
+import { RichParagraphView } from "./rich-paragraph";
 import { Icon } from "./components/icons";
 import type { LedgerStore } from "./store";
 import { cardShadow, ink, inkSoft } from "./theme";
@@ -1269,6 +1271,49 @@ function GoalProgressCardNode(props: NodeProps) {
   );
 }
 
+/**
+ * `RichParagraph`: a flowing paragraph with inline widgets (stickers, tasks,
+ * reminder badges, the inline "+"). The tokens come either as JSON
+ * (`tokens`, 方案 B) or as the compact DSL string (`text`, 方案 A); both are
+ * normalised to the same token list. The paragraph is drawn as ONE nsh
+ * `<Text>` with inline children, so widgets wrap with the words.
+ */
+function RichParagraphNode(props: NodeProps) {
+  const ctx = props.ctx;
+  const def = defOf(props);
+  const tokens = computed((): RichToken[] => {
+    const d = def();
+    if (!d) return [];
+    if (d.tokens !== undefined && d.tokens !== null) {
+      const v = ev(ctx, d.tokens, props.base());
+      return normalizeTokens(v);
+    }
+    if (typeof d.text === "string") return parseRich(d.text).tokens;
+    return [];
+  });
+  const meta = computed(() => {
+    const d = def();
+    if (!d || d.meta === undefined || d.meta === null) return "";
+    return evText(ctx, d.meta, props.base());
+  });
+  const countGroup = computed(() => {
+    const d = def();
+    if (!d || d.countGroup === undefined || d.countGroup === null) return "";
+    return evText(ctx, d.countGroup, props.base());
+  });
+  const pkey = `${ctx.sessionId}/${props.id()}`;
+  return (
+    <RichParagraphView
+      pkey={pkey}
+      surfaceId={ctx.sessionId}
+      paragraphId={props.id()}
+      tokens={tokens}
+      meta={meta}
+      countGroup={countGroup}
+    />
+  );
+}
+
 const RENDERERS: Record<string, (props: NodeProps) => any> = {
   Text: TextNode,
   Image: ImageNode,
@@ -1294,6 +1339,7 @@ const RENDERERS: Record<string, (props: NodeProps) => any> = {
   ActionTripCard: ActionTripCardNode,
   QuickReplyChips: QuickReplyChipsNode,
   GoalProgressCard: GoalProgressCardNode,
+  RichParagraph: RichParagraphNode,
 };
 
 /** 画一个组件：按定义的 component 字段分派。weight（flex-grow）只对 Row / Column 的直接子组件有意义。 */

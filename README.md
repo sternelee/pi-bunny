@@ -54,10 +54,17 @@ HTML or code from the model. Data binds with `{"@path": …}`, functions with
 
 The catalog is a **domain palette**, not just atomic widgets: `OdometerMetric`
 (the rolling balance card), `PhotoCollage`, `ActionTripCard` (optimistic Create
-goal / Book buttons), `QuickReplyChips` and `GoalProgressCard` all render with
-Ledger's own animations. The shell itself (ambience, mascot, persona dock,
-composer, goal sheet) is host code driven by lightweight **state events**
-(`thinking_step`, `mascot_mood`, `open_sheet`) rather than generated UI.
+goal / Book buttons), `QuickReplyChips`, `GoalProgressCard` and `RichParagraph`
+all render with Ledger's own animations and layout. `RichParagraph` is an
+**inline rich text flow**: hand-drawn `Canvas` stickers, tappable task items
+(strikethrough + green-check pop), reminder time/bell and an inline "+" all sit
+inside one flowing paragraph and wrap with the words (a note written as
+`:sticker[sun]` / `:task[跑步]{id="t3" icon="sneaker"}` DSL or JSON tokens).
+Taps, added items, times and reminders update locally and optimistically; the
+next agent turn carries a compact state summary. The shell itself (ambience,
+mascot, persona dock, composer, goal sheet) is host code driven by lightweight
+**state events** (`thinking_step`, `mascot_mood`, `open_sheet`) rather than
+generated UI.
 
 Ledger's own tools are `get_finances` (account facts in cents) and
 `create_goal` (Rust-computed weekly amount and percent; opens the animated
@@ -100,6 +107,9 @@ ext/pi-bunny-native/        the app's Rust: `Ledger.money/whole/percent/weekly`,
 src/agent.ts                the TSX pull loop over `Agent.nextEvents()`
 src/a2ui-core.ts            A2UI renderer core: surfaces, data model, bindings, actions
 src/a2ui.tsx                A2UI 1.0 -> nsh components (basic catalog + domain palette)
+src/rich-inline.ts          Rich Inline Flow data: DSL parser, stickers, local state, summary
+src/rich-stickers.tsx       hand-drawn Canvas sticker set
+src/rich-paragraph.tsx      RichParagraph inline renderer (one <Text>, inline widgets)
 docs/agent-a2ui.md          agent backend + A2UI scheme notes
 vendor/nsh-icon*/           the `nsh-icon` + `nsh-icon-lucide` nmhs (see below)
 App.test.tsx                the flow, headless (scripted + A2UI/agent stubs)

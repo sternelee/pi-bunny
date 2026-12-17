@@ -2,6 +2,15 @@
 // time, as a user would take it.
 import { expect, open, test } from "nsh/test";
 import { a2uiStore, buildAction, evalValue, failedChecks } from "./src/a2ui-core";
+import {
+  iconForLabel,
+  normalizeTokens,
+  parseRich,
+  parseRichTokens,
+  resolveSticker,
+  richStore,
+  groupsOf,
+} from "./src/rich-inline";
 
 // The deterministic tests drive the built-in scripted demo. Replacing the
 // native export with a value stands the agent down for that app instance; the
@@ -447,4 +456,246 @@ test("A2UI core: validation and action envelopes", () => {
   expect(action!.envelope.action.surfaceId).toBe("form");
   expect(action!.envelope.action.sourceComponentId).toBe("btn");
   expect(action!.envelope.action.context.name).toBe("Elo");
+});
+
+// ---------------------------------------------------------------------------
+// Rich Inline Flow (RichParagraph): DSL parsing, stickers, local state and the
+// native inline rendering with optimistic interactions.
+// ---------------------------------------------------------------------------
+
+const RICH_DSL =
+  '今天是 :sticker[sun] 晴天。打算：\n' +
+  ':task[做完幻灯片]{id="t1" icon="check" done=true}、' +
+  ':task[给妈妈打电话]{id="t2" icon="phone"}、' +
+  ':task[跑步]{id="t3" icon="sneaker"} :add-btn{group="plan"}。\n' +
+  "别忘了：\n" +
+  ':task[给丽娜的礼物]{id="r1" icon="gift"}、' +
+  ':task[牙医]{id="r2" icon="tooth" time="15:00" remind=true} :add-btn{group="reminder"}。';
+
+test("Rich Inline Flow: the DSL parses into text, stickers, tasks and add buttons", () => {
+  const { tokens, pending } = parseRich(RICH_DSL);
+  expect(pending).toBe("");
+  const tasks = tokens.filter((t) => t.kind === "inlineTask") as Extract<(typeof tokens)[number], { kind: "inlineTask" }>[];
+  expect(tasks.map((t) => t.id)).toEqual(["t1", "t2", "t3", "r1", "r2"]);
+  expect(tasks[0].done).toBe(true);
+  expect(tasks[0].icon).toBe("check");
+  expect(tasks[1].done).toBe(false);
+  expect(tasks[4].time).toBe("15:00");
+  expect(tasks[4].remind).toBe(true);
+  const stickers = tokens.filter((t) => t.kind === "sticker");
+  expect(stickers.length).toBe(1);
+  const adds = tokens.filter((t) => t.kind === "inlineAdd");
+  expect(adds.length).toBe(2);
+  expect((adds[0] as any).group).toBe("plan");
+
+  // Groups: tasks before an inlineAdd belong to that button's group.
+  const groups = groupsOf(tokens);
+  expect(groups.map((g) => g.group)).toEqual(["plan", "reminder"]);
+  expect(groups[0].tasks.map((t) => t.id)).toEqual(["t1", "t2", "t3"]);
+  expect(groups[1].tasks.map((t) => t.id)).toEqual(["r1", "r2"]);
+});
+
+test("Rich Inline Flow: streaming parse never renders half a directive", () => {
+  const full = parseRichTokens(RICH_DSL);
+  // Every truncation point: tokens are the full result up to the unfinished
+  // tail, and the pending tail starts with ":" — never raw syntax in tokens.
+  for (let cut = 0; cut <= RICH_DSL.length; cut++) {
+    const prefix = RICH_DSL.slice(0, cut);
+    const r = parseRich(prefix, false);
+    if (r.pending !== "") {
+      expect(r.pending.startsWith(":")).toBe(true);
+      // A pending directive must never also appear as text.
+      for (const t of r.tokens) {
+        if (t.kind === "text") {
+          expect(t.value.includes(":sticker")).toBe(false);
+          expect(t.value.includes(":task[")).toBe(false);
+        }
+      }
+    }
+    // Prefix stability: the non-text tokens parsed at the cut are a prefix of
+    // the full token stream's non-text tokens.
+    const ns = (ts: typeof full) => ts.filter((t) => t.kind !== "text").map((t) => JSON.stringify(t));
+    const got = ns(r.tokens);
+    const want = ns(full);
+    for (let i = 0; i < got.length; i++) {
+      expect(got[i]).toBe(want[i]);
+    }
+  }
+  // Cut inside ":task[给妈妈" → the task is held back as pending.
+  const inTask = RICH_DSL.indexOf(":task[给妈妈");
+  const partial = parseRich(RICH_DSL.slice(0, inTask + 8), false);
+  expect(partial.pending.startsWith(":task[")).toBe(true);
+  expect(partial.tokens.some((t) => t.kind === "inlineTask" && t.id === "t2")).toBe(false);
+  // Cut inside ":sticker[sun]" → no broken sticker token, pending holds it.
+  const inSticker = RICH_DSL.indexOf(":sticker[sun]");
+  const ps = parseRich(RICH_DSL.slice(0, inSticker + 5), false);
+  expect(ps.pending).toBe(":stic");
+  expect(ps.tokens.some((t) => t.kind === "sticker")).toBe(false);
+});
+
+test("Rich Inline Flow: JSON tokens normalize like the DSL", () => {
+  const tokens = normalizeTokens([
+    { kind: "text", value: "Today is " },
+    { kind: "sticker", name: "sun" },
+    { kind: "text", value: " sunny. " },
+    { kind: "inlineTask", id: "t1", label: "Finish slides", icon: "note", done: true },
+    { kind: "text", value: " " },
+    { kind: "inlineTask", id: "t2", label: "Dentist", time: "15:00", remind: true },
+    { kind: "inlineAdd", group: "plan" },
+    { kind: "bogus" },
+  ]);
+  expect(tokens.filter((t) => t.kind === "sticker").length).toBe(1);
+  const tasks = tokens.filter((t) => t.kind === "inlineTask") as any[];
+  expect(tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
+  expect(tasks[1].icon).toBe("task");
+  expect(tasks[1].time).toBe("15:00");
+  expect(tokens[tokens.length - 1].kind).toBe("inlineAdd");
+});
+
+test("Rich Inline Flow: sticker names degrade gracefully and labels pick icons", () => {
+  expect(resolveSticker("sun")).toEqual({ kind: "draw", key: "sun" });
+  expect(resolveSticker("call")).toEqual({ kind: "draw", key: "phone" });
+  // A synonym the set draws: piano → music.
+  expect(resolveSticker("piano")).toEqual({ kind: "draw", key: "music" });
+  // A known-but-not-drawn name falls back to its emoji…
+  expect(resolveSticker("cake")).toEqual({ kind: "emoji", char: "🎂" });
+  // …and a wholly unknown name to a default dot, never the raw syntax.
+  expect(resolveSticker("zzz-unknown")).toEqual({ kind: "emoji", char: "•" });
+  // Local rule picks a sticker for an item typed into the inline "+".
+  expect(iconForLabel("买咖啡")).toBe("coffee");
+  expect(iconForLabel("给妈妈打电话")).toBe("phone");
+  expect(iconForLabel("跑步 5 公里")).toBe("sneaker");
+  expect(iconForLabel("看牙医")).toBe("tooth");
+  expect(iconForLabel("something random")).toBe("task");
+});
+
+test("Rich Inline Flow: local optimistic state and the agent summary", () => {
+  richStore.reset();
+  const pkey = "unit/note";
+  const { tokens } = parseRich(RICH_DSL);
+  richStore.register(pkey, { surfaceId: "unit", id: "note", tokens, meta: "写于 9:46", countGroup: "plan" });
+
+  // Case A plan/reminder tasks: counts come from the countGroup.
+  expect(richStore.stats(pkey, tokens, "plan")).toEqual({ total: 3, done: 1 });
+
+  // Tap "给妈妈打电话" (t2): done toggles locally, counts follow.
+  const t2 = (tokens.filter((t) => t.kind === "inlineTask") as any[]).find((t) => t.id === "t2");
+  richStore.toggle(pkey, t2);
+  expect(richStore.stateOf(pkey, t2).done).toBe(true);
+  expect(richStore.stats(pkey, tokens, "plan")).toEqual({ total: 3, done: 2 });
+
+  // The reminder time and bell are local too.
+  richStore.setTime(pkey, "r1", "10:30");
+  richStore.toggleRemind(pkey, { id: "r1", remind: false });
+  expect(richStore.stateOf(pkey, { id: "r1" }).time).toBe("10:30");
+  expect(richStore.stateOf(pkey, { id: "r1" }).remind).toBe(true);
+
+  // Add an item via the inline "+": the local rule picks its sticker.
+  const added = richStore.addTask(pkey, "plan", "买咖啡");
+  expect(added).toBeTruthy();
+  expect(added!.icon).toBe("coffee");
+  expect(richStore.stats(pkey, tokens, "plan")).toEqual({ total: 4, done: 2 });
+
+  // The summary sent with the next turn carries all of it.
+  const summary = richStore.summary();
+  expect(summary).toContain("plan: 做完幻灯片 [done]");
+  expect(summary).toContain("给妈妈打电话 [done]");
+  expect(summary).toContain("买咖啡 [open]");
+  expect(summary).toContain("给丽娜的礼物 [open] 10:30 [remind]");
+  expect(summary).toContain("牙医 [open] 15:00 [remind]");
+});
+
+function richSurface(tokens: any[], extra: Record<string, any> = {}) {
+  return {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "note",
+      catalogId: "https://ledger.app/a2ui/catalogs/domain/v1",
+      components: [
+        { id: "root", component: "Column", children: ["note"] },
+        {
+          id: "note",
+          component: "RichParagraph",
+          meta: "Written 9:46",
+          countGroup: "plan",
+          tokens,
+          ...extra,
+        },
+      ],
+      dataModel: {},
+    },
+  };
+}
+
+test("Rich Inline Flow: RichParagraph renders inline tasks and + with local state", async () => {
+  richStore.reset();
+  const tokens = parseRich(RICH_DSL).tokens;
+  const batches = [
+    [delta("a2ui", { callId: "note", detail: JSON.stringify(richSurface(tokens)) })],
+    [delta("turnDone")],
+  ];
+  const nextEvents = () => {
+    const b = batches.shift();
+    return b ? b : new Promise(() => {});
+  };
+  let sentTo: string | null = null;
+  const app = await open("./App.tsx", {
+    modules: {
+      "pi-bunny-native": {
+        "Agent.configured": true,
+        "Agent.nextEvents": nextEvents,
+        "Agent.send": (text: string) => {
+          sentTo = text;
+          return "run-1";
+        },
+        "A2ui.action": () => "run-2",
+      },
+    },
+  } as any);
+
+  await app.type("text:Ask Ledger anything...", "Plan my day");
+  await app.press("role:button[Send]");
+
+  // The paragraph flow renders as ONE text node holding the prose, the task
+  // labels and the time (the stickers and "+" are inline views).
+  await app.waitFor("text:/今天是.*晴天。打算：.*做完幻灯片.*给妈妈打电话.*跑步/s", { timeout: 3000 });
+  await app.waitFor("text:/别忘了：.*给丽娜的礼物.*牙医/s", { timeout: 3000 });
+  await app.waitFor("text:15:00", { timeout: 3000 });
+  // Footer: meta + derived counts (countGroup "plan": 1 of 3 done).
+  await app.waitFor("text:Written 9:46 · 1 of 3 done", { timeout: 3000 });
+
+  // Tap a task's sticker (the accessible pressable; the label span is
+  // pressable too, but nested Text spans are not separate a11y nodes):
+  // optimistic local toggle → footer recounts (2 of 3 done).
+  await app.press("role:button[Toggle 给妈妈打电话]");
+  await app.waitFor("text:Written 9:46 · 2 of 3 done", { timeout: 3000 });
+
+  // Inline "+" of the plan group opens the editor right under the paragraph.
+  await app.press("role:button[Add to plan]");
+  await app.waitFor("text:Add an item...", { timeout: 3000 });
+  await app.type("text:Add an item...", "买咖啡");
+  await app.press("role:button[Add item]");
+  await app.waitFor("text:/买咖啡/", { timeout: 3000 });
+  await app.waitFor("text:Written 9:46 · 2 of 4 done", { timeout: 3000 });
+
+  // Bell toggles the reminder locally (no model call): 牙医 has time+remind.
+  await app.press("role:button[Remind 牙医]", { position: { x: 4, y: 4 } });
+  // 15:00 opens the inline time editor (inline pressables are hit at their
+  // corner: the headless layout model places inline attachments approximately).
+  await app.press("role:button[Time of 牙医]", { position: { x: 3, y: 3 } });
+  await app.waitFor("text:Save time", { timeout: 3000 }).catch(() => {});
+  await app.press("role:button[Cancel time]");
+  // No new turn was started by any of the inline taps: the pump is idle and
+  // still no agent message was sent since the first one.
+  expect(sentTo).toBe("Plan my day");
+
+  // The next user turn carries the compact inline state summary.
+  await app.type("text:Ask Ledger anything...", "What should I do first?");
+  await app.press("role:button[Send]");
+  expect(sentTo).toBeTruthy();
+  expect(sentTo!).toContain("What should I do first?");
+  expect(sentTo!).toContain("[Inline list state");
+  expect(sentTo!).toContain("给妈妈打电话 [done]");
+  expect(sentTo!).toContain("买咖啡 [open]");
+  expect(sentTo!).toContain("给丽娜的礼物 [open]");
 });
