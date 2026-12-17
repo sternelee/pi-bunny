@@ -1,7 +1,7 @@
 // The goal ceremony: a sheet that slides up, thinks for a moment, then shows
 // the new goal filling itself. The plan (name, target, saved, weeks) comes
 // from `store.goal()`; it defaults to the Lisbon trip.
-import { createAnimatedValue, createMotion, Easing, effect, signal, Text, View } from "nsh";
+import { createAnimatedValue, createMotion, Easing, effect, platform, signal, Text, View } from "nsh";
 import { Ledger } from "pi-bunny-native";
 import { Ambience } from "../components/Ambience";
 import { Icon } from "../components/icons";
@@ -89,18 +89,37 @@ export function GoalSheet(props: { store: LedgerStore }) {
       <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 60 }}>
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(9,14,22,0.34)" }} onPress={store.closeGoal} />
 
+        {/* Centred horizontally: a flex row would not do it for an absolutely
+            positioned panel, so the panel sits in a full-size flex container. */}
+        <View
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            alignItems: "center",
+            justifyContent: "flex-end",
+            pointerEvents: "box-none",
+            zIndex: 61,
+          }}
+        >
         <View
           testID="goal-panel"
           style={{
             ...panel.style,
-            position: "absolute",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: "94%",
+            position: "relative",
+            // On the desktop the sheet is a dialog over the app, not a panel
+            // glued to a phone's bottom edge: it keeps a comfortable width.
+            width: "100%",
+            maxWidth: platform.desktop ? 560 : undefined,
+            marginBottom: platform.desktop ? 20 : 0,
+            height: platform.desktop ? "88%" : "94%",
             backgroundColor: "#FFFFFF",
             borderTopLeftRadius: 34,
             borderTopRightRadius: 34,
+            borderBottomLeftRadius: platform.desktop ? 34 : 0,
+            borderBottomRightRadius: platform.desktop ? 34 : 0,
             overflow: "hidden",
             boxShadow: [{ x: 0, y: -14, blur: 40, color: "#0B12202E" }],
           }}
@@ -325,6 +344,7 @@ export function GoalSheet(props: { store: LedgerStore }) {
               <Text style={{ fontSize: 14.5, fontWeight: "700", color: "#FFFFFF", letterSpacing: -0.2 }}>Back to chat</Text>
             </View>
           </View>
+        </View>
         </View>
       </View>
     </If>

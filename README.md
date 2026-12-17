@@ -1,8 +1,8 @@
 # Ledger
 
-An AI money assistant, built with [nsh](https://nsh.dev): the phone-sized app on your desk — four
-personas, one soft mascot that changes with them, a streaming chat that does the arithmetic out
-loud, and the little ceremony of creating a savings goal.
+An AI money assistant, built with [nsh](https://nsh.dev) that fills the window on your desk and
+the screen on your phone — four personas, one soft mascot that changes with them, a streaming
+chat that does the arithmetic out loud, and the little ceremony of creating a savings goal.
 
 ![The home screen](shots/01-home.png)
 
@@ -86,7 +86,7 @@ card, the reply, the Lisbon card, and the sheet's loading, success and filled st
 ## Files
 
 ```text
-App.tsx                     the entry: the macro window, and the phone it frames
+App.tsx                     the entry: the window/screen the app fills
 src/theme.ts                personas, their colours and copy, ink and surface tokens
 src/store.ts                the state and the scripted answers
 src/components/
@@ -148,10 +148,13 @@ nsh package --target web       # a bundle
 nsh package --target android --name Ledger  # a signed debug .apk in .nsh/out/Ledger.apk
 ```
 
-On a real phone (Android or iOS), `Ledger` drops the desktop phone frame and the mock Dynamic
-Island: the app fills the screen, `topInset()` and `calc(env(safe-area-inset-bottom) + …)` keep
-the header, composer and sheet clear of the cutout and gesture bar, and Android's back button
-closes the goal sheet first, then returns home.
+The window on the desktop and the screen on a phone both fill their surface — there is no
+mock phone frame any more. On the desktop, the reading columns are centred with a maximum width
+(home 640pt, chat 680pt) so a wide window does not run edge to edge, the persona rail sits just
+outside the column, and the goal sheet becomes a centred 560pt dialog. On a real phone (Android
+or iOS), `topInset()` and `calc(env(safe-area-inset-bottom) + …)` keep the header, composer and
+sheet clear of the cutout and gesture bar, and Android's back button closes the goal sheet
+first, then returns home.
 
 If crates.io is unreachable, `.cargo/config.toml` points Cargo at the `rsproxy.cn` sparse mirror.
 For an Android device connected over USB (`adb devices`):

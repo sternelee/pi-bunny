@@ -1,9 +1,8 @@
 // The conversation: a glass header with the mascot, the message stream, and
 // the compact composer.
-import { platform } from "nsh";
 import { createMotion, effect, Scroll, signal, Text, View, type ScrollRef } from "nsh";
 import type { JSX } from "nsh";
-import { Ambience, Island, topInset } from "../components/Ambience";
+import { Ambience, topInset } from "../components/Ambience";
 import { Composer } from "../components/Composer";
 import { Cursor, Icon, PulseDot } from "../components/icons";
 import { Mascot } from "../components/Mascot";
@@ -12,6 +11,9 @@ import { TravelCard } from "../components/TravelCard";
 import { A2uiSurface } from "../a2ui";
 import { A2UI_SESSION, type LedgerStore, type Msg } from "../store";
 import { bubble, ink, inkSoft } from "../theme";
+
+/** The chat's reading column: messages, header controls and composer align to it. */
+const CHAT_MAX = 680;
 
 function fadeUp(delay = 0) {
   return createMotion({ enter: "fadeInUp", delay });
@@ -228,22 +230,23 @@ export function ChatView(props: { store: LedgerStore }) {
   return (
     <View style={{ flex: 1, position: "relative", backgroundColor: "#FFFFFF" }}>
       <Ambience persona={store.persona} height={360} strength={0.72} />
-      <If when={platform.desktop}>
-        <Island />
-      </If>
       <View style={{ height: topInset() }} />
 
-      <View
-        style={{
-          height: 54,
-          flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: 14,
-          gap: 8,
-          zIndex: 20,
-        }}
-        onTouchStart={() => store.blurComposer()}
-      >
+      {/* The header's controls stay within the reading column on a wide window. */}
+      <View style={{ alignItems: "center" }}>
+        <View
+          style={{
+            width: "100%",
+            maxWidth: CHAT_MAX,
+            height: 54,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingHorizontal: 14,
+            gap: 8,
+            zIndex: 20,
+          }}
+          onTouchStart={() => store.blurComposer()}
+        >
         <GlassButton onPress={store.goHome} size={34}>
           <Icon name="back" size={17} color="#FFFFFF" />
         </GlassButton>
@@ -256,30 +259,35 @@ export function ChatView(props: { store: LedgerStore }) {
         <GlassButton onPress={() => store.book()} size={34}>
           <Icon name="more" size={16} color="#FFFFFF" />
         </GlassButton>
+        </View>
       </View>
 
-      <View style={{ flex: 1 }} testID="chat-body">
-        <Scroll
-        ref={(node) => (scroller = node)}
-        style={{ flex: 1 }}
-        contentStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 18, gap: 14, flexGrow: 1 }}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-      >
-        <Each of={store.msgs()} key={(m) => m.id}>
-          {(msg) => <Bubble msg={msg()} store={store} />}
-        </Each>
-        <Each of={status() === null ? [] : [status() as string]} key={(text) => text}>
-          {(text) => <ThinkingRow text={text()} />}
-        </Each>
-      </Scroll>
+      <View style={{ flex: 1, alignItems: "center" }} testID="chat-body">
+        <View style={{ width: "100%", maxWidth: CHAT_MAX, flex: 1 }}>
+          <Scroll
+            ref={(node) => (scroller = node)}
+            style={{ flex: 1 }}
+            contentStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 18, gap: 14, flexGrow: 1 }}
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+          >
+            <Each of={store.msgs()} key={(m) => m.id}>
+              {(msg) => <Bubble msg={msg()} store={store} />}
+            </Each>
+            <Each of={status() === null ? [] : [status() as string]} key={(text) => text}>
+              {(text) => <ThinkingRow text={text()} />}
+            </Each>
+          </Scroll>
+        </View>
       </View>
 
       {/* Unmounted while the goal sheet is up: a native text field sits in
           its own layer and can otherwise draw above the sheet's panel. */}
       <If when={!store.goalOpen()}>
-        <View testID="chat-composer">
-          <Composer store={store} persona={store.persona} compact />
+        <View testID="chat-composer" style={{ alignItems: "center" }}>
+          <View style={{ width: "100%", maxWidth: CHAT_MAX }}>
+            <Composer store={store} persona={store.persona} compact />
+          </View>
         </View>
       </If>
 

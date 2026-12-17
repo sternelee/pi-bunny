@@ -33,12 +33,14 @@ export function PersonaDock(props: {
   persona: Signal<PersonaId>;
   open: Accessor<boolean>;
   onPick: (id: PersonaId) => void;
+  /** Its distance from the right edge (the desktop keeps it beside the content). */
+  edge?: Accessor<number>;
 }) {
   return (
     <View
       style={{
         position: "absolute",
-        right: 10,
+        right: props.edge ? props.edge() : 10,
         top: 214,
         width: 68,
         paddingVertical: 8,
@@ -97,13 +99,13 @@ export function PersonaDock(props: {
 }
 
 /** The little tab at the edge that brings the dock back. */
-export function DockHandle(props: { open: Accessor<boolean>; onPress: () => void }) {
+export function DockHandle(props: { open: Accessor<boolean>; onPress: () => void; edge?: Accessor<number> }) {
   return (
     <View
       onPress={props.onPress}
       style={{
         position: "absolute",
-        right: 0,
+        right: props.edge ? props.edge() : 0,
         top: 236,
         width: 26,
         height: 52,

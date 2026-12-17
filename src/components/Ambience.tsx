@@ -5,9 +5,13 @@ import type { Accessor } from "nsh";
 import { PERSONAS, type PersonaId } from "../theme";
 import { alpha } from "./Mascot";
 
-/** The mock's Dynamic Island area on desktop; the OS's cutout on a phone. */
+/**
+ * How far the content sits below the very top. A phone keeps clear of the
+ * system's cutout (Dynamic Island / punch hole); the desktop window's own
+ * title bar already holds that space, so the content starts near the top.
+ */
 export function topInset(): number {
-  return platform.desktop ? 46 : Math.max(12, safeArea().top);
+  return platform.desktop ? 8 : Math.max(12, safeArea().top);
 }
 
 export function Ambience(props: { persona: Accessor<PersonaId>; height?: number; strength?: number }) {
@@ -84,24 +88,5 @@ function Stars(props: { strength: number }) {
         )}
       </Each>
     </View>
-  );
-}
-
-/** The pill of the Dynamic Island, drawn only in the desktop mock. */
-export function Island() {
-  return (
-    <View
-      style={{
-        position: "absolute",
-        top: 11,
-        alignSelf: "center",
-        width: 112,
-        height: 32,
-        borderRadius: 20,
-        backgroundColor: "#080A0E",
-        zIndex: 40,
-        boxShadow: [{ x: 0, y: 2, blur: 10, color: "#00000055" }],
-      }}
-    />
   );
 }

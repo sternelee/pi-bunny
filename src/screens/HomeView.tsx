@@ -1,13 +1,17 @@
 // The home screen: the mascot in its haze, the greeting, and the composer.
 // When the composer takes focus and the keyboard rises, the greeting steps
 // aside and the mascot shrinks and lifts so the field stays in reach.
-import { createAnimatedValue, createMotion, Easing, effect, keyboardFrame, Text, View } from "nsh";
+import { createAnimatedValue, createMotion, Easing, effect, keyboardFrame, platform, Text, View, windowSize } from "nsh";
 import { Ambience, topInset } from "../components/Ambience";
 import { Composer } from "../components/Composer";
 import { Mascot } from "../components/Mascot";
 import { DockHandle, PersonaDock } from "../components/PersonaDock";
 import type { LedgerStore } from "../store";
 import { ink, inkSoft, personaOf } from "../theme";
+
+/** The home's reading column (greeting, composer) and where the dock sits beside it. */
+const HOME_MAX = 640;
+const RAIL = 92;
 
 /** The engine switch: on = rpi agent (the configured model), off = demo script. */
 function AgentPill(props: { store: LedgerStore }) {
@@ -21,7 +25,7 @@ function AgentPill(props: { store: LedgerStore }) {
       style={{
         position: "absolute",
         top: topInset() + 12,
-        right: 16,
+        right: platform.desktop ? 24 : 16,
         flexDirection: "row",
         alignItems: "center",
         gap: 6,
@@ -56,6 +60,11 @@ export function HomeView(props: { store: LedgerStore }) {
   const speaker = () => personaOf(store.persona());
   const compact = () => store.composerFocused();
   let sawSoftKeyboard = false;
+
+  // On a wide desktop window the persona rail sits just outside the reading
+  // column (68pt wide + a 12pt gap); a phone keeps it at the screen edge.
+  const railEdge = () =>
+    platform.desktop ? Math.max(10, (windowSize().width - HOME_MAX) / 2 - RAIL + 12) : 10;
 
   const mascot = createMotion({ enter: "popIn" });
   const title = createMotion({ enter: "fadeInUp", delay: 80 });
@@ -92,7 +101,24 @@ export function HomeView(props: { store: LedgerStore }) {
   return (
     <View style={{ flex: 1, position: "relative", backgroundColor: "#FFFFFF" }}>
       <Ambience persona={store.persona} height={540} />
-      <AgentPill store={store} />
+      {/* Overlays that belong beside the reading column keep to it on a wide
+          window instead of drifting to the screen edge. */}
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 120,
+          alignItems: "center",
+          pointerEvents: "box-none",
+          zIndex: 20,
+        }}
+      >
+        <View style={{ width: "100%", maxWidth: HOME_MAX, flex: 1, pointerEvents: "box-none" }}>
+          <AgentPill store={store} />
+        </View>
+      </View>
 
       <View style={{ flex: 1, zIndex: 2 }}>
         <View style={{ height: topInset() }} />
@@ -118,10 +144,13 @@ export function HomeView(props: { store: LedgerStore }) {
           </View>
         </View>
 
+        <View style={{ alignItems: "center" }}>
         <View
           testID="greeting"
           onPress={() => store.blurComposer()}
           style={{
+            width: "100%",
+            maxWidth: HOME_MAX,
             paddingHorizontal: 26,
             paddingTop: 8,
             opacity: lift.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0, 0] }),
@@ -141,14 +170,23 @@ export function HomeView(props: { store: LedgerStore }) {
           </View>
         </View>
 
+        </View>
+
         <View style={{ height: 18 }} />
-        <View style={composer.style} testID="composer">
-          <Composer store={store} persona={store.persona} compact={compact()} />
+        <View style={{ alignItems: "center" }}>
+          <View style={{ ...composer.style, width: "100%", maxWidth: HOME_MAX }} testID="composer">
+            <Composer store={store} persona={store.persona} compact={compact()} />
+          </View>
         </View>
       </View>
 
-      <PersonaDock persona={store.persona} open={store.dockOpen} onPick={store.switchPersona} />
-      <DockHandle open={store.dockOpen} onPress={store.toggleDock} />
+      <PersonaDock
+        persona={store.persona}
+        open={store.dockOpen}
+        onPick={store.switchPersona}
+        edge={railEdge}
+      />
+      <DockHandle open={store.dockOpen} onPress={store.toggleDock} edge={() => Math.max(0, railEdge() - 10)} />
     </View>
   );
 }
