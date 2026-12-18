@@ -85,7 +85,9 @@ export function Mascot(props: {
           width: S * 1.16,
           height: S * 1.16,
           borderRadius: S,
-          backgroundImage: `radial-gradient(ellipse 50% 50% at 50% 50%, ${alpha(p().color, 0.38)} 0%, ${alpha(p().color, 0.14)} 52%, ${alpha(p().color, 0)} 78%)`,
+          // nsh takes shape/size keywords (no explicit radii): closest-side on
+          // this square view is the same 50% × 50% ellipse at its centre.
+          backgroundImage: `radial-gradient(ellipse closest-side, ${alpha(p().color, 0.38)} 0%, ${alpha(p().color, 0.14)} 52%, ${alpha(p().color, 0)} 78%)`,
           opacity: 1,
           animationName: "pulse",
           animationDuration: 5600,
@@ -114,16 +116,7 @@ export function Mascot(props: {
             height: S * 0.78,
             borderRadius: S * 0.42,
             backgroundColor: p().color,
-            backgroundImage: [
-              // A glint, small and hot.
-              `radial-gradient(ellipse 30% 22% at 30% 19%, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.4) 42%, rgba(255,255,255,0) 76%)`,
-              // The sheen a balloon has on its upper half.
-              `radial-gradient(ellipse 74% 52% at 38% 26%, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 72%)`,
-              // The ground's shade below.
-              `radial-gradient(ellipse 74% 64% at 66% 102%, ${alpha(p().deep, 0.66)} 0%, ${alpha(p().deep, 0)} 68%)`,
-              // A darker rim, so the blob sits in front of the sky.
-              `radial-gradient(ellipse 100% 100% at 50% 46%, ${alpha(p().deep, 0)} 50%, ${alpha(p().deep, 0.5)} 100%)`,
-            ].join(", "),
+            overflow: "hidden",
             boxShadow: [
               { x: 0, y: S * 0.14, blur: S * 0.22, color: alpha(p().deep, 0.42) },
               { x: 0, y: -S * 0.03, blur: S * 0.06, color: "#FFFFFF66", inset: true },
@@ -135,6 +128,59 @@ export function Mascot(props: {
             transitionTimingFunction: "ease-in-out",
           }}
         >
+          {/* The blob's shading, as layer boxes: nsh's radial-gradient takes
+              shape/size keywords, not explicit radii, so each glow is a box
+              of 2× its radii placed at centre − radii, where closest-side is
+              exactly the ellipse the original `ellipse rx ry at cx cy` named. */}
+          {/* A darker rim, so the blob sits in front of the sky. (100% 100% at 50% 46%) */}
+          <View
+            style={{
+              position: "absolute",
+              left: "-50%",
+              top: "-54%",
+              width: "200%",
+              height: "200%",
+              pointerEvents: "none",
+              backgroundImage: `radial-gradient(closest-side, ${alpha(p().deep, 0)} 50%, ${alpha(p().deep, 0.5)} 100%)`,
+            }}
+          />
+          {/* The ground's shade below. (74% 64% at 66% 102%) */}
+          <View
+            style={{
+              position: "absolute",
+              left: "-8%",
+              top: "38%",
+              width: "148%",
+              height: "128%",
+              pointerEvents: "none",
+              backgroundImage: `radial-gradient(closest-side, ${alpha(p().deep, 0.66)} 0%, ${alpha(p().deep, 0)} 68%)`,
+            }}
+          />
+          {/* The sheen a balloon has on its upper half. (74% 52% at 38% 26%) */}
+          <View
+            style={{
+              position: "absolute",
+              left: "-36%",
+              top: "-26%",
+              width: "148%",
+              height: "104%",
+              pointerEvents: "none",
+              backgroundImage: `radial-gradient(closest-side, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 72%)`,
+            }}
+          />
+          {/* A glint, small and hot. (30% 22% at 30% 19%) */}
+          <View
+            style={{
+              position: "absolute",
+              left: "0%",
+              top: "-3%",
+              width: "60%",
+              height: "44%",
+              pointerEvents: "none",
+              backgroundImage: `radial-gradient(closest-side, rgba(255,255,255,0.94) 0%, rgba(255,255,255,0.4) 42%, rgba(255,255,255,0) 76%)`,
+            }}
+          />
+
           {/* The glint that makes it look wet. */}
           <View
             style={{

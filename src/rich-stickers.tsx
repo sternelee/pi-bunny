@@ -1,12 +1,21 @@
 // Hand-drawn sticker set for Rich Inline Flow: native vector art drawn on an
 // nsh Canvas (no emoji glyphs, no bitmap assets — the same stroke weight and
 // colours on every platform). Each sticker is wrapped with a slight tilt, a
-// white die-cut border (drawn in the canvas) and a soft drop shadow.
+// white die-cut border (drawn in the canvas, hugging the art's silhouette —
+// the canvas itself stays transparent) and a soft drop shadow that follows
+// the drawn shape.
 import { Canvas, Text, View } from "nsh";
 import type { CanvasRenderingContext2D } from "nsh";
 import { resolveSticker, type StickerKey } from "./rich-inline";
 
 type Cx = CanvasRenderingContext2D;
+
+/** Breathing room on each side of the 24×24 grid (fraction of the canvas) so
+ *  the die-cut border hugs the art's silhouette without being clipped by the
+ *  square canvas edge — which would read as a white square behind the icon. */
+const PAD_RATIO = 0.06;
+/** How much wider the white die-cut edge is than the art's own stroke (grid units). */
+const BORDER = 2.2;
 
 /** White die-cut border, then the coloured art — on a 24×24 grid. */
 function sketch(cx: Cx, build: () => void, fill: string | null, stroke: string, lw = 1.8): void {
@@ -15,7 +24,7 @@ function sketch(cx: Cx, build: () => void, fill: string | null, stroke: string, 
   build();
   cx.lineCap = "round";
   cx.lineJoin = "round";
-  cx.lineWidth = lw + 3.4;
+  cx.lineWidth = lw + BORDER;
   cx.strokeStyle = "#FFFFFF";
   if (fill) {
     cx.fillStyle = "#FFFFFF";
@@ -711,14 +720,23 @@ export function Sticker(props: { name: string; size?: number; muted?: boolean })
         marginVertical: 1,
         rotate: tiltFor(key),
         opacity: props.muted ? 0.55 : 1,
-        boxShadow: [{ x: 0, y: 1.5, blur: 2.5, color: "#00000022" }],
       }}
     >
       <Canvas
-        style={{ width: s, height: s }}
-        draw={(cx, { width }) => {
+        style={{
+          width: s,
+          height: s,
+          // The shadow follows the drawn art's alpha (a boxShadow would follow
+          // the square view box and look like a square behind the sticker).
+          filter: "drop-shadow(0 1.2px 1.2px rgba(0, 0, 0, 0.16))",
+        }}
+        draw={(cx, { width, height }) => {
+          const side = Math.min(width, height);
+          const pad = side * PAD_RATIO;
+          const k = (side - pad * 2) / 24;
           cx.save();
-          cx.scale(width / 24, width / 24);
+          cx.translate(pad, pad);
+          cx.scale(k, k);
           DRAWS[key](cx);
           cx.restore();
         }}

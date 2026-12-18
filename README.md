@@ -165,10 +165,13 @@ nsh package --target android --name Ledger --run   # builds, installs and launch
 
 ## Notes on nsh, from building this
 
-- **Gradients need explicit sizes.** `radial-gradient(ellipse 60% 40% at 30% 20%, …)`,
-  `circle 300px at …` and `closest-side at …` parse; `radial-gradient(70% 60% at 30% 20%, …)`
-  (two lengths and `at`) is rejected with a warning and draws nothing. Every gradient here is
-  sized.
+- **Radial gradients take shape/size keywords, not explicit radii.** nsh 0.10.0 parses
+  `radial-gradient(<circle | ellipse> <closest-side | closest-corner | farthest-side |
+  farthest-corner> at <position>, …)`; `radial-gradient(ellipse 50% 50% at 50% 50%, …)` and
+  even `circle 50px` are rejected with `invalid value for style backgroundImage` and draw
+  nothing. So every glow here is a layer `<View>` of 2× its radii placed at centre − radii
+  with `radial-gradient(closest-side, …)`: closest-side on that box is exactly the intended
+  ellipse (Ambience's top glow, the mascot's signal/shading layers, PersonaDock's mini faces).
 - **A prop read in a component's body is read once.** `Mascot` takes its size once, so the sheet
   keeps that size constant and scales its wrapper instead: the wrapper's `style` is re-evaluated
   when the signal it reads changes. The same goes for branches: `Composer` keeps one `<Input>` in
@@ -186,6 +189,13 @@ nsh package --target android --name Ledger --run   # builds, installs and launch
   `rgba(255,255,255,0.92)` with `backdropFilter: blur(18px)`; on macOS the material sampled what was
   *behind the panel* (the chat's composer), so `Ask Ledger anything...` ghosted through the sheet's
   footer. A bar over an opaque surface is solid: `#FFFFFF` and a hairline border, no blur.
+- **A Canvas sticker's white die-cut edge has to fit inside the canvas.** A `Canvas` is a
+  square view (transparent by default), so art plus its white border that reaches the edge is
+  clipped flat on all four sides and reads as a white square behind the icon. `sketch()` draws
+  the border at `lw + 2.2` on the 24×24 grid and `Sticker` insets the grid 6% per side so the
+  silhouette keeps a margin. The soft shadow is a `filter: "drop-shadow(...)"` on the `Canvas`
+  (it follows the drawn alpha), not a `boxShadow` on the wrapper `View` (it follows the square
+  view box).
 - **Icons belong in `nsh-icon-lucide`, not hand-built views.** Stacked rotated bars and bordered
   circles get fuzzy at 16–18 pt. `nsh-icon` draws the SVG once and shares it; a dynamic
   `class={` + "`text-[${color}]`" + `}` tints it without any DOM.

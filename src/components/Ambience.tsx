@@ -32,12 +32,25 @@ export function Ambience(props: { persona: Accessor<PersonaId>; height?: number;
               transitionProperty: "opacity",
               transitionDuration: 720,
               transitionTimingFunction: "ease-in-out",
-              backgroundImage: [
-                `radial-gradient(ellipse 72% 40% at 50% 0%, ${alpha(item().top, 0.34)} 0%, ${alpha(item().top, 0)} 80%)`,
-                `linear-gradient(180deg, ${alpha(item().top, 0.95)} 0%, ${alpha(item().top, 0.52)} 20%, ${alpha(item().soft, 0.4)} 54%, ${alpha(item().soft, 0)} 88%)`,
-              ].join(", "),
+              overflow: "hidden",
+              backgroundImage: `linear-gradient(180deg, ${alpha(item().top, 0.95)} 0%, ${alpha(item().top, 0.52)} 20%, ${alpha(item().soft, 0.4)} 54%, ${alpha(item().soft, 0)} 88%)`,
             }}
-          />
+          >
+            {/* nsh's radial gradients take shape keywords, not explicit radii:
+                the top glow (ellipse 72% 40% at 50% 0%) is a 144% × 80% box at
+                (-22%, -40%) whose closest-side ellipse is the same 72% × 40%. */}
+            <View
+              style={{
+                position: "absolute",
+                left: "-22%",
+                top: "-40%",
+                width: "144%",
+                height: "80%",
+                pointerEvents: "none",
+                backgroundImage: `radial-gradient(closest-side, ${alpha(item().top, 0.34)} 0%, ${alpha(item().top, 0)} 80%)`,
+              }}
+            />
+          </View>
         )}
       </Each>
       <Stars strength={strength} />

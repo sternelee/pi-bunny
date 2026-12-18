@@ -14,7 +14,7 @@ function MiniFace(props: { color: string; deep: string }) {
           height: 27,
           borderRadius: 15,
           backgroundColor: props.color,
-          backgroundImage: `radial-gradient(ellipse 68% 58% at 32% 22%, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.34) 34%, rgba(255,255,255,0) 68%), radial-gradient(ellipse 78% 62% at 70% 100%, ${alpha(props.deep, 0.55)} 0%, ${alpha(props.deep, 0)} 68%)`,
+          overflow: "hidden",
           alignItems: "center",
           justifyContent: "center",
           flexDirection: "row",
@@ -22,6 +22,33 @@ function MiniFace(props: { color: string; deep: string }) {
           boxShadow: [{ x: 0, y: 4, blur: 8, color: alpha(props.deep, 0.35) }],
         }}
       >
+        {/* nsh radial gradients take shape keywords, not explicit radii: each
+            glow is a box of 2× its radii at centre − radii, whose closest-side
+            ellipse is the original `ellipse rx ry at cx cy`. */}
+        {/* The ground's shade. (78% 62% at 70% 100%) */}
+        <View
+          style={{
+            position: "absolute",
+            left: "-8%",
+            top: "38%",
+            width: "156%",
+            height: "124%",
+            pointerEvents: "none",
+            backgroundImage: `radial-gradient(closest-side, ${alpha(props.deep, 0.55)} 0%, ${alpha(props.deep, 0)} 68%)`,
+          }}
+        />
+        {/* The glint. (68% 58% at 32% 22%) */}
+        <View
+          style={{
+            position: "absolute",
+            left: "-36%",
+            top: "-36%",
+            width: "136%",
+            height: "116%",
+            pointerEvents: "none",
+            backgroundImage: `radial-gradient(closest-side, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.34) 34%, rgba(255,255,255,0) 68%)`,
+          }}
+        />
         <View style={{ width: 3.4, height: 5, borderRadius: 3, backgroundColor: "#16202F" }} />
         <View style={{ width: 3.4, height: 5, borderRadius: 3, backgroundColor: "#16202F" }} />
       </View>
